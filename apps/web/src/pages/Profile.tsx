@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { UserRound } from 'lucide-react';
-import { KING, PAWN, type GameSummary, type UserProfile } from '@xq/core';
+import { KING, PAWN, ROOK, type GameSummary, type UserProfile } from '@xq/core';
 import { PageHeader } from '../components/PageHeader';
 import { PieceArtwork, PieceHighlightGradient } from '../components/Board';
 import { api, refreshMe, useAuth } from '../lib/api';
 import { setSoundEnabled, soundEnabled } from '../lib/sound';
-import { useBoardTheme } from '../lib/boardTheme';
+import { useBoardTheme, type BoardSurface } from '../lib/boardTheme';
 import { prepareAvatar } from '../lib/avatar';
 
 interface GamesPage {
@@ -59,6 +59,10 @@ export function Profile() {
   const avatarInput = useRef<HTMLInputElement>(null);
   const boardTheme = useBoardTheme((state) => state.theme);
   const setBoardTheme = useBoardTheme((state) => state.setTheme);
+  const boardSurface = useBoardTheme((state) => state.surface);
+  const setBoardSurface = useBoardTheme((state) => state.setSurface);
+  const variantPieces = useBoardTheme((state) => state.variantPieces);
+  const setVariantPieces = useBoardTheme((state) => state.setVariantPieces);
   const previewGradientId = `${useId().replaceAll(':', '')}-preview-highlight`;
 
   const registered = !!user && !user.guest;
@@ -697,28 +701,100 @@ export function Profile() {
             <div className="setting-label">象棋样式</div>
             <div className="seg board-theme-options" role="group" aria-label="象棋样式">
               <button type="button" className={boardTheme === 'wood' ? 'on' : ''} aria-pressed={boardTheme === 'wood'} onClick={() => setBoardTheme('wood')}>
-                <svg className="board wood theme-piece-preview" viewBox="-32 -32 64 64" aria-hidden="true">
-                  <g className="piece-body"><PieceArtwork color="r" type={KING} theme="wood" highlightId={previewGradientId} /></g>
-                </svg>木质
+                <svg className="board wood theme-piece-preview" viewBox="-29 -29 58 58" aria-hidden="true">
+                  <defs><PieceHighlightGradient id={`${previewGradientId}-wood`} /></defs>
+                  <g className="piece-body"><PieceArtwork color="r" type={KING} theme="wood" highlightId={`${previewGradientId}-wood`} variant={variantPieces} /></g>
+                </svg>
+                <span>木质</span>
               </button>
               <button type="button" className={boardTheme === 'horn' ? 'on' : ''} aria-pressed={boardTheme === 'horn'} onClick={() => setBoardTheme('horn')}>
-                <svg className="board horn theme-piece-preview" viewBox="-32 -32 64 64" aria-hidden="true">
+                <svg className="board horn theme-piece-preview" viewBox="-29 -29 58 58" aria-hidden="true">
                   <defs><PieceHighlightGradient id={previewGradientId} /></defs>
-                  <g className="piece-body"><PieceArtwork color="b" type={KING} theme="horn" highlightId={previewGradientId} /></g>
-                </svg>牛角
+                  <g className="piece-body"><PieceArtwork color="b" type={KING} theme="horn" highlightId={previewGradientId} variant={variantPieces} /></g>
+                </svg>
+                <span>牛角</span>
               </button>
               <button type="button" className={boardTheme === 'jade' ? 'on' : ''} aria-pressed={boardTheme === 'jade'} onClick={() => setBoardTheme('jade')}>
-                <svg className="board jade theme-piece-preview" viewBox="-32 -32 64 64" aria-hidden="true">
-                  <defs><PieceHighlightGradient id={`${previewGradientId}-jade`} /></defs>
-                  <g className="piece-body"><PieceArtwork color="r" type={PAWN} theme="jade" highlightId={`${previewGradientId}-jade`} /></g>
-                </svg>白玉
+                <svg className="board jade theme-piece-preview" viewBox="-29 -29 58 58" aria-hidden="true">
+                  <g className="piece-body"><PieceArtwork color="r" type={PAWN} theme="jade" highlightId={`${previewGradientId}-jade`} variant={variantPieces} /></g>
+                </svg>
+                <span>白玉</span>
+              </button>
+              <button type="button" className={boardTheme === 'gem' ? 'on' : ''} aria-pressed={boardTheme === 'gem'} onClick={() => setBoardTheme('gem')}>
+                <svg className="board gem theme-piece-preview" viewBox="-29 -29 58 58" aria-hidden="true">
+                  <g className="piece-body"><PieceArtwork color="r" type={ROOK} theme="gem" highlightId={`${previewGradientId}-gem`} variant={variantPieces} /></g>
+                </svg>
+                <span>玛瑙</span>
               </button>
             </div>
           </div>
-          <label className="row">
-            <input type="checkbox" checked={sound} onChange={(e) => { setSound(e.target.checked); setSoundEnabled(e.target.checked); }} />
-            音效
-          </label>
+
+          <div>
+            <div className="setting-label">棋盘样式</div>
+            <div className="seg board-theme-options" role="group" aria-label="棋盘样式">
+              {([
+                { id: 'wood', label: '木纹' },
+                { id: 'paper', label: '宣纸' },
+                { id: 'walnut', label: '胡桃' },
+                { id: 'celadon', label: '青灰' },
+              ] as { id: BoardSurface; label: string }[]).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={boardSurface === item.id ? 'on' : ''}
+                  aria-pressed={boardSurface === item.id}
+                  onClick={() => setBoardSurface(item.id)}
+                >
+                  <svg className={`board surface-${item.id} surface-preview`} viewBox="0 0 44 44" aria-hidden="true">
+                    <rect x="0" y="0" width="44" height="44" rx="5" className="board-bg" />
+                    <rect x="5" y="5" width="34" height="34" className="board-frame" />
+                    <g className="board-lines">
+                      <line x1="5" y1="16" x2="39" y2="16" />
+                      <line x1="5" y1="28" x2="39" y2="28" />
+                      <line x1="16" y1="5" x2="16" y2="39" />
+                      <line x1="28" y1="5" x2="28" y2="39" />
+                      <line x1="16" y1="16" x2="28" y2="28" />
+                      <line x1="28" y1="16" x2="16" y2="28" />
+                    </g>
+                  </svg>
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="setting-switches">
+            <label className="setting-switch-row">
+              <span className="setting-switch-text">
+                <span className="setting-switch-title">异体字棋子</span>
+                <span className="setting-switch-desc">传统异体字（俥、傌、砲）</span>
+              </span>
+              <span className="switch-control">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={variantPieces}
+                  onChange={(e) => setVariantPieces(e.target.checked)}
+                />
+                <span className="switch-track" aria-hidden="true" />
+              </span>
+            </label>
+            <label className="setting-switch-row">
+              <span className="setting-switch-text">
+                <span className="setting-switch-title">音效</span>
+                <span className="setting-switch-desc">走棋、将军、绝杀等音效</span>
+              </span>
+              <span className="switch-control">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={sound}
+                  onChange={(e) => { setSound(e.target.checked); setSoundEnabled(e.target.checked); }}
+                />
+                <span className="switch-track" aria-hidden="true" />
+              </span>
+            </label>
+          </div>
         </div>
       </div>
       {registered && <div className="profile-logout"><button onClick={handleLogout}>退出登录</button></div>}

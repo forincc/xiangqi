@@ -6,6 +6,10 @@ import { QUALITY_LABEL, type MoveQuality } from '../lib/moveQuality';
 import { QualitySymbol } from './QualitySymbol';
 import { useBoardTheme, type BoardTheme } from '../lib/boardTheme';
 import { GLYPHS } from '../lib/boardGlyphs';
+import woodPieceTexture from '../assets/pieces/wood.png';
+import jadePieceTexture from '../assets/pieces/jade.png';
+import gemRedPieceTexture from '../assets/pieces/gem-red.png';
+import gemBlackPieceTexture from '../assets/pieces/gem-black.png';
 
 const CELL = 60;
 const PAD = 40;
@@ -16,6 +20,10 @@ export const MOVE_ANIMATION_MS = 800;
 const PIECE_LABELS: Record<Color, string[]> = {
   r: ['', '帥', '仕', '相', '馬', '車', '炮', '兵'],
   b: ['', '將', '士', '象', '馬', '車', '炮', '卒'],
+};
+const VARIANT_PIECE_LABELS: Record<Color, string[]> = {
+  r: ['', '帥', '仕', '相', '傌', '俥', '炮', '兵'],
+  b: ['', '將', '士', '象', '馬', '車', '砲', '卒'],
 };
 
 function GlyphPath({ char, x = 0, y = 0, className }: {
@@ -30,12 +38,22 @@ function GlyphPath({ char, x = 0, y = 0, className }: {
   );
 }
 
-function PieceGlyph({ char, x = 0, baseline, color, size }: { char: string; x?: number; baseline: number; color: Color; size: number }) {
-  return (
+function PieceGlyph({ char, x = 0, baseline, color, size, filter }: {
+  char: string; x?: number; baseline: number; color: Color; size: number; filter?: string;
+}) {
+  const glyph = (
     <g className={`piece-text ${color === 'r' ? 'red' : 'black'}`} transform={`translate(${x} ${baseline}) scale(${size / 1000} ${-size / 1000}) translate(-500 0)`}>
       <path d={GLYPHS[char].path} />
     </g>
   );
+  return filter ? <g filter={filter}>{glyph}</g> : glyph;
+}
+
+function pieceTexture(theme: BoardTheme, color: Color): string | null {
+  if (theme === 'wood') return woodPieceTexture;
+  if (theme === 'jade') return jadePieceTexture;
+  if (theme === 'gem') return color === 'r' ? gemRedPieceTexture : gemBlackPieceTexture;
+  return null;
 }
 
 export function PieceHighlightGradient({ id }: { id: string }) {
@@ -46,42 +64,85 @@ export function PieceHighlightGradient({ id }: { id: string }) {
         <stop offset="48%" stopColor="white" stopOpacity="0.55" />
         <stop offset="100%" stopColor="white" stopOpacity="0" />
       </linearGradient>
-      <radialGradient id={`${id}-jade-face`} cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#f6f6f4" />
-        <stop offset="65%" stopColor="#f4f4f2" />
-        <stop offset="100%" stopColor="#e4e5e2" />
-      </radialGradient>
+      <filter id={`${id}-wood-engrave`} x="-15%" y="-15%" width="130%" height="130%" colorInterpolationFilters="sRGB">
+        {/* 右下浅木受光边缘（凹刻斜边反光） */}
+        <feOffset in="SourceAlpha" dx="0.65" dy="0.85" result="rimOffset" />
+        <feGaussianBlur in="rimOffset" stdDeviation="0.28" result="rimBlur" />
+        <feFlood floodColor="#fff5df" floodOpacity="0.82" result="rimColor" />
+        <feComposite in="rimColor" in2="rimBlur" operator="in" result="rimLight" />
+
+        {/* 左上凹陷内阴影（木面边缘投射在刻字内部的阴影） */}
+        <feOffset in="SourceAlpha" dx="0.75" dy="0.95" result="innerOffset" />
+        <feGaussianBlur in="innerOffset" stdDeviation="0.55" result="innerBlur" />
+        <feComposite in="SourceAlpha" in2="innerBlur" operator="out" result="innerShadowMask" />
+        <feFlood floodColor="#1c0a02" floodOpacity="0.58" result="innerShadowColor" />
+        <feComposite in="innerShadowColor" in2="innerShadowMask" operator="in" result="innerShadow" />
+
+        <feMerge>
+          <feMergeNode in="rimLight" />
+          <feMergeNode in="SourceGraphic" />
+          <feMergeNode in="innerShadow" />
+        </feMerge>
+      </filter>
     </>
   );
 }
 
-export function PieceArtwork({ color, type, theme, highlightId, lastMove = false }: {
-  color: Color; type: number; theme: BoardTheme; highlightId: string; lastMove?: boolean;
+export function PieceArtwork({ color, type, theme, highlightId, lastMove = false, variant = false }: {
+  color: Color; type: number; theme: BoardTheme; highlightId: string; lastMove?: boolean; variant?: boolean;
 }) {
   const red = color === 'r';
-  const label = PIECE_LABELS[color][type];
-  const size = theme === 'horn' ? 34 : 30;
+  const label = (variant ? VARIANT_PIECE_LABELS : PIECE_LABELS)[color][type];
+  const texture = pieceTexture(theme, color);
+  const size = theme === 'horn' || theme === 'gem' ? 34 : 30;
   const textOffset = (red && (type === KING || type === ADVISOR) ? 0.31 : 0.27) * size;
+  const textX =
+    (label === '象' || label === '炮' ? 1 : 0)
+    + (label === '俥' || label === '傌' || label === '砲' ? -1 : 0)
+    + (theme === 'wood' && (label === '車' || label === '炮' || label === '象' || (red && label === '仕')) ? -1 : 0);
   const textY = type === ROOK || (!red && (type === ADVISOR || type === PAWN)) ? 1 : 0;
   return (
     <>
-      <circle
-        r={R}
-        className={`piece-face ${lastMove ? 'last-move-piece' : ''}`}
-        style={theme === 'horn' ? { fill: red ? '#bb2028' : '#333333' }
-          : theme === 'jade' ? { fill: `url(#${highlightId}-jade-face)` } : undefined}
-      />
-      {(theme === 'horn' || theme === 'jade') && <path d="M -23 -7 A 24 24 0 0 1 -7 -23" className="piece-highlight" stroke={`url(#${highlightId})`} />}
-      {theme === 'jade' && <path d="M 23 7 A 24 24 0 0 1 7 23" className="piece-highlight piece-highlight-lower" stroke={`url(#${highlightId})`} />}
+      {texture ? (
+        <>
+          <image
+            href={texture}
+            x={-R}
+            y={-R}
+            width={R * 2}
+            height={R * 2}
+            preserveAspectRatio="xMidYMid meet"
+            className="piece-texture"
+            pointerEvents="none"
+          />
+          <circle r={R} className={`piece-face ${lastMove ? 'last-move-piece' : ''}`} />
+        </>
+      ) : (
+        <circle
+          r={R}
+          className={`piece-face ${lastMove ? 'last-move-piece' : ''}`}
+          style={{ fill: red ? '#bb2028' : '#333333' }}
+        />
+      )}
+      {theme === 'horn' && <path d="M -23 -7 A 24 24 0 0 1 -7 -23" className="piece-highlight" stroke={`url(#${highlightId})`} />}
       <circle r={R - 4} className={red ? 'piece-ring red' : 'piece-ring black'} />
-      <PieceGlyph char={label} x={label === '象' ? 1 : 0} baseline={textY + textOffset - (label === '仕' ? 1 : 0)} color={color} size={size} />
+      <PieceGlyph
+        char={label}
+        x={textX}
+        baseline={textY + textOffset - (label === '仕' || label === '砲' || label === '炮' ? 1 : 0)}
+        color={color}
+        size={size}
+        filter={theme === 'wood' ? `url(#${highlightId}-wood-engrave)` : undefined}
+      />
     </>
   );
 }
 
-export function PieceIcon({ color, type, theme, className = '', label }: {
-  color: Color; type: number; theme: BoardTheme; className?: string; label?: string;
+export function PieceIcon({ color, type, theme, className = '', label, variant }: {
+  color: Color; type: number; theme: BoardTheme; className?: string; label?: string; variant?: boolean;
 }) {
+  const storeVariant = useBoardTheme((state) => state.variantPieces);
+  const useVariant = variant ?? storeVariant;
   const highlightId = useId().replaceAll(':', '') + '-piece-icon';
   return (
     <svg
@@ -92,7 +153,7 @@ export function PieceIcon({ color, type, theme, className = '', label }: {
       aria-hidden={label ? undefined : true}
     >
       <defs><PieceHighlightGradient id={highlightId} /></defs>
-      <g className="piece-body"><PieceArtwork color={color} type={type} theme={theme} highlightId={highlightId} /></g>
+      <g className="piece-body"><PieceArtwork color={color} type={type} theme={theme} highlightId={highlightId} variant={useVariant} /></g>
     </svg>
   );
 }
@@ -110,6 +171,8 @@ export interface BoardProps {
 
 export function Board({ pos, movable, flipped = false, lastMove, hint, moveQuality, onMove }: BoardProps) {
   const theme = useBoardTheme((state) => state.theme);
+  const surface = useBoardTheme((state) => state.surface);
+  const variantPieces = useBoardTheme((state) => state.variantPieces);
   const gradientId = useId().replaceAll(':', '');
   const [selected, setSelected] = useState<number | null>(null);
   const [drag, setDrag] = useState<{
@@ -326,7 +389,7 @@ export function Board({ pos, movable, flipped = false, lastMove, hint, moveQuali
       <g key={s} data-square={s} transform={`translate(${x},${y})`} className={`piece ${dragging ? 'dragging' : ''}`}>
         <g className="piece-motion">
           <g className={`piece-body ${selected === s && !dragging ? 'selected' : ''}`}>
-            <PieceArtwork color={pieceColor(p)} type={pieceType(p)} theme={theme} highlightId={`${gradientId}-highlight`} lastMove={s === lastMoveDestination} />
+            <PieceArtwork color={pieceColor(p)} type={pieceType(p)} theme={theme} highlightId={`${gradientId}-highlight`} lastMove={s === lastMoveDestination} variant={variantPieces} />
           </g>
           {s === lastMoveDestination && moveQuality && qualityReadyFen === fenKey && (
             <foreignObject x={15} y={-34} width={22} height={22} className="quality-marker">
@@ -348,8 +411,9 @@ export function Board({ pos, movable, flipped = false, lastMove, hint, moveQuali
     <svg
       ref={svgRef}
       viewBox={`0 0 ${W} ${H}`}
-      className={`board ${theme}`}
+      className={`board ${theme} surface-${surface}`}
       data-theme={theme}
+      data-surface={surface}
       data-fen={fenKey}
       data-flipped={flipped ? '1' : '0'}
       onPointerDown={onPointerDown}

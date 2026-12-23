@@ -80,6 +80,8 @@ function GlyphPath({ char, x = 0, y = 0 }: { char: string; x?: number; y?: numbe
 
 export function BoardEditor({ board, turn, onChange, onStart }: BoardEditorProps) {
   const theme = useBoardTheme((state) => state.theme);
+  const surface = useBoardTheme((state) => state.surface);
+  const variantPieces = useBoardTheme((state) => state.variantPieces);
   const gradientId = useId().replaceAll(':', '');
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -494,7 +496,7 @@ export function BoardEditor({ board, turn, onChange, onStart }: BoardEditorProps
         className={`piece ${hidingDraggedOrigin ? 'editor-piece-ghost-origin' : ''}`}
       >
         <g className={`piece-body ${selectedSquare === s && !hidingDraggedOrigin ? 'selected' : ''}`}>
-          <PieceArtwork color={pieceColor(p)} type={pieceType(p)} theme={theme} highlightId={`${gradientId}-highlight`} />
+          <PieceArtwork color={pieceColor(p)} type={pieceType(p)} theme={theme} highlightId={`${gradientId}-highlight`} variant={variantPieces} />
         </g>
       </g>,
     );
@@ -513,8 +515,9 @@ export function BoardEditor({ board, turn, onChange, onStart }: BoardEditorProps
           <svg
             ref={svgRef}
             viewBox={`0 0 ${W} ${H}`}
-            className={`board ${theme} ${tool?.kind === 'erase' ? 'editor-erasing' : ''}`}
+            className={`board ${theme} surface-${surface} ${tool?.kind === 'erase' ? 'editor-erasing' : ''}`}
             data-theme={theme}
+            data-surface={surface}
             data-fen={liveFen}
             data-flipped="0"
             onPointerDown={onBoardPointerDown}

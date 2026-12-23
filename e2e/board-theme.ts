@@ -21,11 +21,6 @@ try {
   const board = page.locator('svg.board');
   assert(await board.getAttribute('data-theme') === 'horn', '对局应使用牛角样式');
   assert(previewGlyph === await board.locator('[data-square="4"] .piece-text path').getAttribute('d'), '预览应复用棋盘黑将字形');
-  const hornLighting = await board.locator('[data-square="54"]').evaluate((piece) => ({
-    shadow: getComputedStyle(piece.querySelector('.piece-face')!).filter,
-    highlightPath: piece.querySelector('.piece-highlight')!.getAttribute('d'),
-    highlightFilter: getComputedStyle(piece.querySelector('.piece-highlight')!).filter,
-  }));
   await board.screenshot({ path: '/private/tmp/xiangqi-horn-desktop.png' });
   const before = await boardFen(page);
   await clickMove(page, 'h2e2');
@@ -39,7 +34,7 @@ try {
   await page.goto(BASE + '#/profile');
   await page.getByRole('button', { name: '木质' }).click();
   const woodPreview = page.locator('.theme-piece-preview.wood');
-  assert(await woodPreview.locator('.piece-face').count() === 1 && await woodPreview.locator('.piece-ring.red').count() === 1, '木质预览应绘制完整红帅棋子');
+  assert(await woodPreview.locator('.piece-texture').count() === 1 && await woodPreview.locator('.piece-face').count() === 1, '木质预览应使用木纹材质绘制红帅棋子');
   const woodPreviewGlyph = await woodPreview.locator('.piece-text path').getAttribute('d');
   await page.locator('.card', { hasText: '象棋样式' }).screenshot({ path: '/private/tmp/xiangqi-theme-settings-mobile-wood.png' });
   await page.goto(BASE + '#/custom');
@@ -48,59 +43,49 @@ try {
   await board.screenshot({ path: '/private/tmp/xiangqi-wood-desktop.png' });
   const woodAppearance = await board.evaluate((svg) => {
     const piece = svg.querySelector('[data-square="54"]')!;
+    const blackPiece = svg.querySelector('[data-square="4"]')!;
     return {
       background: getComputedStyle(svg.querySelector('.board-bg')!).fill,
       faceRadius: piece.querySelector('.piece-face')!.getAttribute('r'),
-      ringRadius: piece.querySelector('.piece-ring')!.getAttribute('r'),
+      ringDisplay: getComputedStyle(piece.querySelector('.piece-ring')!).display,
       glyphTransform: piece.querySelector('.piece-text')!.getAttribute('transform'),
       redText: getComputedStyle(piece.querySelector('.piece-text')!).fill,
-      blackText: getComputedStyle(svg.querySelector('[data-square="4"] .piece-text')!).fill,
+      blackText: getComputedStyle(blackPiece.querySelector('.piece-text')!).fill,
+      redTexture: piece.querySelector('.piece-texture')?.getAttribute('href'),
+      blackTexture: blackPiece.querySelector('.piece-texture')?.getAttribute('href'),
     };
   });
+  assert(!!woodAppearance.redTexture && woodAppearance.redTexture === woodAppearance.blackTexture && woodAppearance.ringDisplay === 'none', '木质应使用木纹材质贴图并隐藏内圈');
 
   await page.goto(BASE + '#/profile');
   const jade = page.getByRole('button', { name: '白玉' });
   await jade.click();
   assert(await jade.getAttribute('aria-pressed') === 'true', '白玉按钮应显示选中');
   const jadePreview = page.locator('.theme-piece-preview.jade');
-  assert(await jadePreview.locator('.piece-face').count() === 1 && await jadePreview.locator('.piece-highlight').count() === 2, '白玉预览应显示左上与右下两段高光');
+  assert(await jadePreview.locator('.piece-texture').count() === 1 && await jadePreview.locator('.piece-face').count() === 1, '白玉预览应使用白玉材质贴图');
   const jadePreviewGlyph = await jadePreview.locator('.piece-text path').getAttribute('d');
   await page.goto(BASE + '#/custom');
   assert(await board.getAttribute('data-theme') === 'jade', '对局应使用白玉样式');
   assert(jadePreviewGlyph === await board.locator('[data-square="54"] .piece-text path').getAttribute('d'), '白玉预览应复用棋盘红兵字形');
   const jadeAppearance = await board.evaluate((svg) => {
     const piece = svg.querySelector('[data-square="54"]')!;
+    const blackPiece = svg.querySelector('[data-square="4"]')!;
     return {
       background: getComputedStyle(svg.querySelector('.board-bg')!).fill,
       faceRadius: piece.querySelector('.piece-face')!.getAttribute('r'),
-      ringRadius: piece.querySelector('.piece-ring')!.getAttribute('r'),
+      ringDisplay: getComputedStyle(piece.querySelector('.piece-ring')!).display,
       glyphTransform: piece.querySelector('.piece-text')!.getAttribute('transform'),
       redText: getComputedStyle(piece.querySelector('.piece-text')!).fill,
-      blackText: getComputedStyle(svg.querySelector('[data-square="4"] .piece-text')!).fill,
-      faceColor: getComputedStyle(piece.querySelector('.piece-face')!).fill,
-      faceStroke: getComputedStyle(piece.querySelector('.piece-face')!).stroke,
-      shadow: getComputedStyle(piece.querySelector('.piece-face')!).filter,
-      highlightPath: piece.querySelector('.piece-highlight')!.getAttribute('d'),
-      lowerHighlightPath: piece.querySelector('.piece-highlight-lower')?.getAttribute('d'),
-      blackHighlightCount: svg.querySelectorAll('[data-square="4"] .piece-highlight').length,
-      highlightFilter: getComputedStyle(piece.querySelector('.piece-highlight')!).filter,
-      ringDisplay: getComputedStyle(piece.querySelector('.piece-ring')!).display,
-      blackFaceColor: getComputedStyle(svg.querySelector('[data-square="4"] .piece-face')!).fill,
-      centerColor: svg.querySelector('radialGradient[id$="-jade-face"] stop:first-child')?.getAttribute('stop-color'),
-      edgeColor: svg.querySelector('radialGradient[id$="-jade-face"] stop:last-child')?.getAttribute('stop-color'),
+      blackText: getComputedStyle(blackPiece.querySelector('.piece-text')!).fill,
+      redTexture: piece.querySelector('.piece-texture')?.getAttribute('href'),
+      blackTexture: blackPiece.querySelector('.piece-texture')?.getAttribute('href'),
     };
   });
   assert(jadeAppearance.background === woodAppearance.background && jadeAppearance.faceRadius === woodAppearance.faceRadius
-    && jadeAppearance.ringRadius === woodAppearance.ringRadius && jadeAppearance.glyphTransform === woodAppearance.glyphTransform
+    && jadeAppearance.glyphTransform === woodAppearance.glyphTransform
     && jadeAppearance.redText === woodAppearance.redText && jadeAppearance.blackText === woodAppearance.blackText, '白玉应沿用木质棋盘视角、棋子尺寸和文字颜色');
-  assert(jadeAppearance.shadow === hornLighting.shadow && jadeAppearance.highlightPath === hornLighting.highlightPath
-    && !!jadeAppearance.lowerHighlightPath && jadeAppearance.highlightFilter === hornLighting.highlightFilter,
-  '白玉应保留牛角的投影与左上、右下高光');
-  assert(jadeAppearance.faceColor.startsWith('url(') && jadeAppearance.blackFaceColor === jadeAppearance.faceColor
-    && jadeAppearance.blackHighlightCount === 2
-    && jadeAppearance.faceStroke === 'none' && jadeAppearance.ringDisplay === 'none'
-    && jadeAppearance.centerColor === '#f6f6f4' && jadeAppearance.edgeColor === '#e4e5e2',
-  '白玉应保留中心到外沿的渐变并隐藏文字圆圈');
+  assert(!!jadeAppearance.redTexture && jadeAppearance.redTexture === jadeAppearance.blackTexture
+    && jadeAppearance.redTexture !== woodAppearance.redTexture && jadeAppearance.ringDisplay === 'none', '白玉应使用白玉材质贴图并隐藏内圈');
   await page.setViewportSize({ width: 1100, height: 900 });
   await board.screenshot({ path: '/private/tmp/xiangqi-jade-desktop.png' });
   const jadeBefore = await boardFen(page);
@@ -110,6 +95,41 @@ try {
   assert(await board.getAttribute('data-theme') === 'jade', '重新载入后应保留白玉样式');
   await page.setViewportSize({ width: 390, height: 844 });
   await board.screenshot({ path: '/private/tmp/xiangqi-jade-mobile.png' });
+
+  await page.goto(BASE + '#/profile');
+  const gem = page.getByRole('button', { name: '玛瑙' });
+  await gem.click();
+  assert(await gem.getAttribute('aria-pressed') === 'true', '玛瑙按钮应显示选中');
+  assert(await page.evaluate(() => localStorage.getItem('xq.boardTheme')) === 'gem', '玛瑙选择应保存');
+  const gemPreview = page.locator('.theme-piece-preview.gem');
+  assert(await gemPreview.locator('.piece-texture').count() === 1 && await gemPreview.locator('.piece-face').count() === 1, '玛瑙预览应使用玛瑙材质贴图');
+  const gemPreviewGlyph = await gemPreview.locator('.piece-text path').getAttribute('d');
+  await page.goto(BASE + '#/custom');
+  assert(await board.getAttribute('data-theme') === 'gem', '对局应使用玛瑙样式');
+  assert(gemPreviewGlyph === await board.locator('[data-square="81"] .piece-text path').getAttribute('d'), '玛瑙预览应复用棋盘红车字形');
+  const gemAppearance = await board.evaluate((svg) => {
+    const redPiece = svg.querySelector('[data-square="54"]')!;
+    const blackPiece = svg.querySelector('[data-square="4"]')!;
+    return {
+      redText: getComputedStyle(redPiece.querySelector('.piece-text')!).fill,
+      blackText: getComputedStyle(blackPiece.querySelector('.piece-text')!).fill,
+      redTexture: redPiece.querySelector('.piece-texture')?.getAttribute('href'),
+      blackTexture: blackPiece.querySelector('.piece-texture')?.getAttribute('href'),
+      ringDisplay: getComputedStyle(redPiece.querySelector('.piece-ring')!).display,
+    };
+  });
+  assert(!!gemAppearance.redTexture && !!gemAppearance.blackTexture && gemAppearance.redTexture !== gemAppearance.blackTexture, '玛瑙红黑双方应使用对应的棋子材质');
+  assert(gemAppearance.redText === 'rgb(222, 222, 222)' && gemAppearance.blackText === 'rgb(222, 222, 222)', '玛瑙红黑文字应为柔和灰白色');
+  assert(gemAppearance.ringDisplay === 'none', '玛瑙应隐藏文字圆圈');
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await board.screenshot({ path: '/private/tmp/xiangqi-gem-desktop.png' });
+  const gemBefore = await boardFen(page);
+  await clickMove(page, 'h2e2');
+  assert(await boardFen(page) !== gemBefore, '玛瑙样式不应妨碍走棋');
+  await page.reload();
+  assert(await board.getAttribute('data-theme') === 'gem', '重新载入后应保留玛瑙样式');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await board.screenshot({ path: '/private/tmp/xiangqi-gem-mobile.png' });
 } finally {
   await browser.close();
 }
