@@ -108,8 +108,8 @@ export function EngineStatus({ ready, error, progress, downloading = false, full
   return (
     <div className={fullPage ? 'engine-loading-page' : 'engine-loading-inline'} role="status" aria-label={downloading ? '正在下载引擎' : '准备中'}>
       <div className="engine-loading-pieces" aria-hidden="true">
-        <PieceIcon color="r" type={KING} theme="horn" className="engine-loading-piece red" />
-        <PieceIcon color="b" type={KING} theme="horn" className="engine-loading-piece black" />
+        <PieceIcon color="r" type={KING} theme="gem" className="engine-loading-piece red" />
+        <PieceIcon color="b" type={KING} theme="gem" className="engine-loading-piece black" />
       </div>
       {fullPage && <strong>文哥象棋</strong>}
       <div className="engine-loading-track" role="progressbar" aria-label={downloading ? '引擎下载进度' : '准备进度'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress === null ? undefined : Math.round(progress * 100)}>

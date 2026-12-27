@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
-  ADVISOR, KING, PAWN, ROOK, Color, Position, colOf, encodeMove, moveFrom, moveTo, moveToUci, pieceColor, pieceType, rowOf, sq,
+  Color, Position, colOf, encodeMove, moveFrom, moveTo, moveToUci, pieceColor, pieceType, rowOf, sq,
 } from '@xq/core';
 import { QUALITY_LABEL, type MoveQuality } from '../lib/moveQuality';
 import { QualitySymbol } from './QualitySymbol';
@@ -38,15 +38,19 @@ function GlyphPath({ char, x = 0, y = 0, className }: {
   );
 }
 
-function PieceGlyph({ char, x = 0, baseline, color, size, filter }: {
-  char: string; x?: number; baseline: number; color: Color; size: number; filter?: string;
+function PieceGlyph({ char, color, size, filter }: {
+  char: string; color: Color; size: number; filter?: string;
 }) {
-  const glyph = (
-    <g className={`piece-text ${color === 'r' ? 'red' : 'black'}`} transform={`translate(${x} ${baseline}) scale(${size / 1000} ${-size / 1000}) translate(-500 0)`}>
-      <path d={GLYPHS[char].path} />
+  const glyph = GLYPHS[char];
+  const scale = size / 1000;
+  const cx = glyph.massX ?? glyph.centerX;
+  const cy = glyph.massY ?? glyph.centerY;
+  const node = (
+    <g className={`piece-text ${color === 'r' ? 'red' : 'black'}`} transform={`scale(${scale} ${-scale}) translate(${-cx} ${-cy})`}>
+      <path d={glyph.path} />
     </g>
   );
-  return filter ? <g filter={filter}>{glyph}</g> : glyph;
+  return filter ? <g filter={filter}>{node}</g> : node;
 }
 
 function pieceTexture(theme: BoardTheme, color: Color): string | null {
@@ -95,12 +99,6 @@ export function PieceArtwork({ color, type, theme, highlightId, lastMove = false
   const label = (variant ? VARIANT_PIECE_LABELS : PIECE_LABELS)[color][type];
   const texture = pieceTexture(theme, color);
   const size = theme === 'horn' || theme === 'gem' ? 34 : 30;
-  const textOffset = (red && (type === KING || type === ADVISOR) ? 0.31 : 0.27) * size;
-  const textX =
-    (label === '象' || label === '炮' ? 1 : 0)
-    + (label === '俥' || label === '傌' || label === '砲' ? -1 : 0)
-    + (theme === 'wood' && (label === '車' || label === '炮' || label === '象' || (red && label === '仕')) ? -1 : 0);
-  const textY = type === ROOK || (!red && (type === ADVISOR || type === PAWN)) ? 1 : 0;
   return (
     <>
       {texture ? (
@@ -128,8 +126,6 @@ export function PieceArtwork({ color, type, theme, highlightId, lastMove = false
       <circle r={R - 4} className={red ? 'piece-ring red' : 'piece-ring black'} />
       <PieceGlyph
         char={label}
-        x={textX}
-        baseline={textY + textOffset - (label === '仕' || label === '砲' || label === '炮' ? 1 : 0)}
         color={color}
         size={size}
         filter={theme === 'wood' ? `url(#${highlightId}-wood-engrave)` : undefined}

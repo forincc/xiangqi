@@ -20,13 +20,13 @@ await download.waitFor({ timeout: 30000 });
 const pieces = page.locator('.engine-loading-pieces svg.engine-loading-piece');
 assert(await pieces.count() === 2, '加载动画应使用两枚实际棋子 SVG');
 const fills = await pieces.evaluateAll((icons) => icons.map((icon) => ({
-  horn: icon.classList.contains('horn'),
-  face: getComputedStyle(icon.querySelector('.piece-face')!).fill,
+  gem: icon.classList.contains('gem'),
+  texture: icon.querySelector('.piece-texture')?.getAttribute('href'),
   glyph: !!icon.querySelector('.piece-text path'),
 })));
-assert(fills[0].horn && fills[1].horn && fills[0].glyph && fills[1].glyph
-  && fills[0].face === 'rgb(187, 32, 40)' && fills[1].face === 'rgb(51, 51, 51)',
-'加载动画应为牛角红帅和黑将');
+assert(fills[0].gem && fills[1].gem && fills[0].glyph && fills[1].glyph
+  && !!fills[0].texture && !!fills[1].texture && fills[0].texture !== fills[1].texture,
+'加载动画应为玛瑙红帅和黑将');
 await pieces.evaluateAll((icons) => icons.forEach((icon) => {
   const animation = icon.getAnimations()[0];
   animation?.pause();
@@ -47,10 +47,10 @@ const percent = Number(await download.getAttribute('aria-valuenow'));
 assert(await page.getByText(`正在下载引擎 ${percent}%`).isVisible(), '下载提示应与进度条数值一致');
 await page.screenshot({ path: '/private/tmp/xiangqi-engine-download.png' });
 await page.locator('.home-grid').waitFor({ timeout: 120000 });
-const logo = page.getByRole('img', { name: '牛角红相棋子' });
-assert(await logo.evaluate((element) => element.classList.contains('horn'))
-  && await logo.locator('.piece-face').count() === 1 && await logo.locator('.piece-text path').count() === 1,
-'首页应使用实际牛角红相棋子');
+const logo = page.getByRole('img', { name: '玛瑙红相棋子' });
+assert(await logo.evaluate((element) => element.classList.contains('gem'))
+  && await logo.locator('.piece-texture').count() === 1 && await logo.locator('.piece-text path').count() === 1,
+'首页应使用实际玛瑙红相棋子');
 const desktopLogo = (await logo.boundingBox())!;
 const desktopText = (await page.locator('.home .logo > div').boundingBox())!;
 assert(Math.round(desktopLogo.width) === 48 && Math.abs(desktopLogo.height - desktopText.height) <= 6, '桌面首页 Logo 应与两行文字高度接近');

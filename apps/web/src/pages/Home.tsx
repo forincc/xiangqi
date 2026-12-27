@@ -17,7 +17,7 @@ export function Home() {
   return (
     <div className="page home">
       <div className="logo">
-        <PieceIcon color="r" type={BISHOP} theme="horn" className="logo-piece" label="牛角红相棋子" />
+        <PieceIcon color="r" type={BISHOP} theme="gem" className="logo-piece" label="玛瑙红相棋子" />
         <div>
           <h1 className="brand-name">文哥象棋</h1>
           <p className="muted">中国象棋 · 在线对局与人机对战</p>

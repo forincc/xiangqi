@@ -57,7 +57,7 @@ NODE
 
 if (( DRY_RUN )); then
   echo "Dry run. Files to transfer (engine directory is excluded):"
-  tar -czf - -C "$DIST" index.html assets favicon.svg icon.svg fonts | wc -c
+  tar -czf - -C "$DIST" index.html assets favicon.svg icon.svg icon-192.png icon-512.png apple-touch-icon.png manifest.webmanifest fonts | wc -c
   exit 0
 fi
 
@@ -78,10 +78,10 @@ REMOTE_SCRIPT=$(printf '%s\n' \
   'tar -xzf - -C "$stage"' \
   'test -s "$stage/index.html"' \
   'cp -p "$site/index.html" "$backup_root/index-${release_id}.html"' \
-  'for file in favicon.svg icon.svg; do if [ -f "$site/$file" ]; then cp -p "$site/$file" "$backup_root/$file-${release_id}"; fi; done' \
+  'for file in favicon.svg icon.svg icon-192.png icon-512.png apple-touch-icon.png manifest.webmanifest; do if [ -f "$site/$file" ]; then cp -p "$site/$file" "$backup_root/$file-${release_id}"; fi; done' \
   'if [ -d "$site/fonts" ]; then cp -a "$site/fonts" "$backup_root/fonts-${release_id}"; fi' \
   'cp -a "$stage/assets/." "$site/assets/"' \
-  'for file in favicon.svg icon.svg; do if [ -f "$stage/$file" ]; then cp -a "$stage/$file" "$site/$file"; fi; done' \
+  'for file in favicon.svg icon.svg icon-192.png icon-512.png apple-touch-icon.png manifest.webmanifest; do if [ -f "$stage/$file" ]; then cp -a "$stage/$file" "$site/$file"; fi; done' \
   'if [ -d "$stage/fonts" ]; then cp -a "$stage/fonts/." "$site/fonts/"; fi' \
   'cp -p "$stage/index.html" "$site/index.next-${release_id}.html"' \
   'mv -f "$site/index.next-${release_id}.html" "$site/index.html"' \
@@ -89,7 +89,7 @@ REMOTE_SCRIPT=$(printf '%s\n' \
   'echo "Backup: ${backup_root}/index-${release_id}.html"' \
   'grep -E "assets/index-.*(js|css)" "$site/index.html"')
 
-tar -czf - -C "$DIST" index.html assets favicon.svg icon.svg fonts \
+tar -czf - -C "$DIST" index.html assets favicon.svg icon.svg icon-192.png icon-512.png apple-touch-icon.png manifest.webmanifest fonts \
   | ssh "$HOST" "bash -c $(printf '%q' "$REMOTE_SCRIPT")"
 
 echo "Frontend deployment complete: $RELEASE_ID"

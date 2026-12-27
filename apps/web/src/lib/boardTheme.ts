@@ -17,22 +17,22 @@ function readStoredTheme(): BoardTheme {
   if (stored === 'wood' || stored === 'horn' || stored === 'jade' || stored === 'gem') {
     return stored;
   }
-  return 'horn';
+  return 'gem';
 }
 
-function readStoredSurface(theme: BoardTheme): BoardSurface {
+function readStoredSurface(): BoardSurface {
   const stored = localStorage.getItem('xq.boardSurface');
   if (stored === 'wood' || stored === 'paper' || stored === 'walnut' || stored === 'celadon') {
     return stored;
   }
-  return theme === 'horn' ? 'paper' : 'wood';
+  return 'paper';
 }
 
 const initialTheme = readStoredTheme();
 
 export const useBoardTheme = create<BoardThemeState>((set) => ({
   theme: initialTheme,
-  surface: readStoredSurface(initialTheme),
+  surface: readStoredSurface(),
   variantPieces: localStorage.getItem('xq.variantPieces') === '1',
   setTheme(theme) {
     localStorage.setItem('xq.boardTheme', theme);

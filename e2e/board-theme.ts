@@ -6,7 +6,10 @@ try {
   await page.goto(BASE + '#/profile');
   const wood = page.getByRole('button', { name: '木质' });
   const horn = page.getByRole('button', { name: '牛角' });
-  assert(await horn.getAttribute('aria-pressed') === 'true', '牛角应为默认样式');
+  const defaultGem = page.getByRole('button', { name: '玛瑙' });
+  const defaultPaper = page.getByRole('button', { name: '宣纸' });
+  assert(await defaultGem.getAttribute('aria-pressed') === 'true', '玛瑙应为默认样式');
+  assert(await defaultPaper.getAttribute('aria-pressed') === 'true', '宣纸应为默认棋盘样式');
   assert(await page.getByText('服务器地址（留空使用默认）').count() === 0, '设置页不应显示服务器地址选项');
 
   await horn.click();
