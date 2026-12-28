@@ -20,7 +20,7 @@ try {
   await page.goto(BASE);
   await page.evaluate(() => localStorage.removeItem('xq.puzzles'));
   await page.locator('.home-grid').waitFor({ timeout: 120000 });
-  await page.getByRole('link', { name: /残局闯关/ }).click();
+  await page.getByRole('button', { name: /残局闯关/ }).click();
 
   await page.locator('.puzzle-grid').waitFor();
   assert(await page.locator('.puzzle-cell').count() === 40, '应展示全部 40 道残局关卡');

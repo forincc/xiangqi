@@ -10,6 +10,8 @@ import { Profile } from './pages/Profile';
 import { Records } from './pages/Records';
 import { Replay } from './pages/Replay';
 import { EngineProvider } from './components/EngineLoader';
+import { AppHeader } from './components/AppHeader';
+import { SettingsModal } from './components/SettingsModal';
 import { refreshMe, useAuth } from './lib/api';
 
 export function App() {
@@ -27,19 +29,25 @@ export function App() {
 
   return (
     <EngineProvider>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/custom" element={<CustomEndgame />} />
-        <Route path="/ai" element={<AiGame />} />
-        <Route path="/lobby" element={<Lobby />} />
-        <Route path="/room/:id" element={<Room />} />
-        <Route path="/puzzles" element={<Puzzles />} />
-        <Route path="/puzzles/:id" element={<Puzzles />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/records" element={<Records />} />
-        <Route path="/replay/:source/:id" element={<Replay />} />
-        <Route path="*" element={<Home />} />
-      </Routes>
+      <div className="app-shell">
+        <AppHeader />
+        <main className="app-main">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/custom" element={<CustomEndgame />} />
+            <Route path="/ai" element={<AiGame />} />
+            <Route path="/lobby" element={<Lobby />} />
+            <Route path="/room/:id" element={<Room />} />
+            <Route path="/puzzles" element={<Puzzles />} />
+            <Route path="/puzzles/:id" element={<Puzzles />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/records" element={<Records />} />
+            <Route path="/replay/:source/:id" element={<Replay />} />
+            <Route path="*" element={<Home />} />
+          </Routes>
+        </main>
+      </div>
+      <SettingsModal />
     </EngineProvider>
   );
 }

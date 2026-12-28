@@ -69,17 +69,17 @@ export function PieceHighlightGradient({ id }: { id: string }) {
         <stop offset="100%" stopColor="white" stopOpacity="0" />
       </linearGradient>
       <filter id={`${id}-wood-engrave`} x="-15%" y="-15%" width="130%" height="130%" colorInterpolationFilters="sRGB">
-        {/* 右下浅木受光边缘（凹刻斜边反光） */}
-        <feOffset in="SourceAlpha" dx="0.65" dy="0.85" result="rimOffset" />
-        <feGaussianBlur in="rimOffset" stdDeviation="0.28" result="rimBlur" />
-        <feFlood floodColor="#fff5df" floodOpacity="0.82" result="rimColor" />
+        {/* 右下浅木受光边缘（柔和凹刻斜边反光） */}
+        <feOffset in="SourceAlpha" dx="0.35" dy="0.45" result="rimOffset" />
+        <feGaussianBlur in="rimOffset" stdDeviation="0.25" result="rimBlur" />
+        <feFlood floodColor="#fff6e3" floodOpacity="0.38" result="rimColor" />
         <feComposite in="rimColor" in2="rimBlur" operator="in" result="rimLight" />
 
-        {/* 左上凹陷内阴影（木面边缘投射在刻字内部的阴影） */}
-        <feOffset in="SourceAlpha" dx="0.75" dy="0.95" result="innerOffset" />
-        <feGaussianBlur in="innerOffset" stdDeviation="0.55" result="innerBlur" />
+        {/* 左上淡暗红凹陷内阴影（避免深褐重影把红字压脏） */}
+        <feOffset in="SourceAlpha" dx="0.35" dy="0.45" result="innerOffset" />
+        <feGaussianBlur in="innerOffset" stdDeviation="0.32" result="innerBlur" />
         <feComposite in="SourceAlpha" in2="innerBlur" operator="out" result="innerShadowMask" />
-        <feFlood floodColor="#1c0a02" floodOpacity="0.58" result="innerShadowColor" />
+        <feFlood floodColor="#4a0906" floodOpacity="0.24" result="innerShadowColor" />
         <feComposite in="innerShadowColor" in2="innerShadowMask" operator="in" result="innerShadow" />
 
         <feMerge>

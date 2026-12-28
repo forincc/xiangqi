@@ -15,7 +15,7 @@ const realErrors = () => errors.filter((e) => !e.includes('WebSocket') && !e.inc
 
 async function register(page: Page, name: string) {
   await page.goto(BASE + '#/profile');
-  await page.getByRole('button', { name: '没有账号？注册' }).click();
+  await page.getByRole('button', { name: '注册', exact: true }).click();
   await page.getByPlaceholder('用户名').fill(name);
   await page.getByPlaceholder('密码').fill('secret123');
   await page.getByRole('button', { name: '注册', exact: true }).click();

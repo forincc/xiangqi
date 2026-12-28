@@ -52,13 +52,17 @@ assert(await logo.evaluate((element) => element.classList.contains('gem'))
   && await logo.locator('.piece-texture').count() === 1 && await logo.locator('.piece-text path').count() === 1,
 '首页应使用实际玛瑙红相棋子');
 const desktopLogo = (await logo.boundingBox())!;
-const desktopText = (await page.locator('.home .logo > div').boundingBox())!;
-assert(Math.round(desktopLogo.width) === 48 && Math.abs(desktopLogo.height - desktopText.height) <= 6, '桌面首页 Logo 应与两行文字高度接近');
+const desktopText = (await page.locator('.app-header-brand').boundingBox())!;
+assert(Math.round(desktopLogo.width) === 36
+  && Math.abs(desktopLogo.y + desktopLogo.height / 2 - desktopText.y - desktopText.height / 2) <= 3,
+'桌面顶部 Logo 应与品牌文字垂直居中对齐');
 await page.screenshot({ path: '/private/tmp/xiangqi-home-desktop.png' });
 await page.setViewportSize({ width: 390, height: 844 });
 const mobileLogo = (await logo.boundingBox())!;
-const mobileText = (await page.locator('.home .logo > div').boundingBox())!;
-assert(Math.round(mobileLogo.width) === 44 && Math.abs(mobileLogo.height - mobileText.height) <= 6, '手机首页 Logo 应与两行文字高度接近');
+const mobileText = (await page.locator('.app-header-brand').boundingBox())!;
+assert(Math.round(mobileLogo.width) === 32
+  && Math.abs(mobileLogo.y + mobileLogo.height / 2 - mobileText.y - mobileText.height / 2) <= 3,
+'手机顶部 Logo 应与品牌文字垂直居中对齐');
 await page.screenshot({ path: '/private/tmp/xiangqi-home-mobile.png' });
 await page.setViewportSize({ width: 1280, height: 720 });
 
@@ -79,7 +83,7 @@ await page.waitForFunction(() => {
 assert(await page.getByText('正在下载引擎', { exact: false }).count() === 0, '缓存命中时不应提示下载');
 await page.screenshot({ path: '/private/tmp/xiangqi-engine-cached.png' });
 await page.locator('.home-grid').waitFor({ timeout: 30000 });
-await page.getByRole('link', { name: /人机对战/ }).click();
+await page.getByRole('button', { name: /人机对战/ }).click();
 await page.getByRole('button', { name: '开始对局' }).click();
 await page.locator('svg.board').waitFor({ timeout: 10000 });
 

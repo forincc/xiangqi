@@ -1,36 +1,79 @@
-import { Link } from 'react-router-dom';
-import { BISHOP } from '@xq/core';
-import { PieceIcon } from '../components/Board';
+import { useEffect, useState } from 'react';
+import { Bot, Flag, History, Lightbulb, Swords, UserRound } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { AppFooter } from '../components/AppFooter';
+import {
+  AiSetupModal,
+  CustomEditorModal,
+  LobbyModal,
+  ProfileModal,
+  PuzzlesModal,
+  RecordsModal,
+} from '../components/HomeActionModals';
 import { PUZZLES, loadSolvedPuzzles } from '../lib/puzzles';
 
+type HomeModalKey = 'ai' | 'lobby' | 'puzzles' | 'custom' | 'records' | 'profile';
+
+interface HomeRouteState {
+  openModal?: HomeModalKey;
+  editorFen?: string;
+}
+
 export function Home() {
-  const solvedCount = loadSolvedPuzzles().size;
+  const location = useLocation();
+  const nav = useNavigate();
+  const routeState = (location.state as HomeRouteState | null) ?? null;
+  const routeModal = routeState?.openModal ?? null;
+  const solved = loadSolvedPuzzles();
+  const solvedCount = solved.size;
+  const [openModal, setOpenModal] = useState<HomeModalKey | null>(() => routeModal);
+  const [editorFen, setEditorFen] = useState<string | null>(() => routeState?.editorFen ?? null);
+
+  useEffect(() => {
+    if (routeModal) {
+      nav('/', { replace: true, state: null });
+    }
+    // 仅在首次挂载时消费一次性弹窗打开状态
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const entries = [
-    { to: '/ai', title: '人机对战', desc: '六档难度，离线可用' },
-    { to: '/lobby', title: '在线对局', desc: '随机匹配 · 好友房间' },
-    { to: '/puzzles', title: '残局闯关', desc: solvedCount > 0 ? `已通关 ${solvedCount} / ${PUZZLES.length} 关` : `精选杀棋 · 共 ${PUZZLES.length} 关` },
-    { to: '/custom', title: '残局破解', desc: 'AI破解自定义残局' },
-    { to: '/records', title: '棋谱复盘', desc: '回看对局 · 引擎分析' },
-    { to: '/profile', title: '我的', desc: '账号 · 等级分 · 战绩' },
+    { key: 'ai', title: '人机对战', desc: '六档难度，离线可用', Icon: Bot, modal: 'ai' as const },
+    { key: 'lobby', title: '在线对局', desc: '随机匹配 · 好友房间', Icon: Swords, modal: 'lobby' as const },
+    { key: 'puzzles', title: '残局闯关', desc: solvedCount > 0 ? `已通关 ${solvedCount} / ${PUZZLES.length} 关` : `精选杀棋 · 共 ${PUZZLES.length} 关`, Icon: Flag, modal: 'puzzles' as const },
+    { key: 'custom', title: '残局破解', desc: 'AI破解自定义残局', Icon: Lightbulb, modal: 'custom' as const },
+    { key: 'records', title: '棋谱复盘', desc: '回看对局 · 引擎分析', Icon: History, modal: 'records' as const },
+    { key: 'profile', title: '个人信息', desc: '账号 · 等级分 · 战绩', Icon: UserRound, modal: 'profile' as const },
   ];
 
   return (
-    <div className="page home">
-      <div className="logo">
-        <PieceIcon color="r" type={BISHOP} theme="gem" className="logo-piece" label="玛瑙红相棋子" />
-        <div>
-          <h1 className="brand-name">文哥象棋</h1>
-          <p className="muted">中国象棋 · 在线对局与人机对战</p>
-        </div>
-      </div>
+    <div className="page home page-with-footer">
       <nav className="home-grid">
-        {entries.map((e) => (
-          <Link key={e.to} to={e.to} className="home-card">
-            <strong>{e.title}</strong>
-            <span>{e.desc}</span>
-          </Link>
+        {entries.map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            className="home-card home-card-btn"
+            onClick={() => {
+              if (entry.modal === 'custom') setEditorFen(null);
+              setOpenModal(entry.modal);
+            }}
+          >
+            <span className="home-card-icon" aria-hidden="true">
+              <entry.Icon size={30} strokeWidth={1.8} />
+            </span>
+            <strong>{entry.title}</strong>
+            <span>{entry.desc}</span>
+          </button>
         ))}
       </nav>
+      <AppFooter />
+      {openModal === 'ai' && <AiSetupModal onClose={() => setOpenModal(null)} />}
+      {openModal === 'lobby' && <LobbyModal onClose={() => setOpenModal(null)} />}
+      {openModal === 'puzzles' && <PuzzlesModal solved={solved} onClose={() => setOpenModal(null)} />}
+      {openModal === 'custom' && <CustomEditorModal initialFen={editorFen} onClose={() => setOpenModal(null)} />}
+      {openModal === 'records' && <RecordsModal onClose={() => setOpenModal(null)} />}
+      {openModal === 'profile' && <ProfileModal onClose={() => setOpenModal(null)} />}
     </div>
   );
 }

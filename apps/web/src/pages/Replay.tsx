@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Undo2 } from 'lucide-react';
+import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleAlert, Undo2 } from 'lucide-react';
 import { Game, GameDetail, toPgn, type Color } from '@xq/core';
 import { Board } from '../components/Board';
 import { EvalChart } from '../components/EvalChart';
@@ -229,7 +229,12 @@ function ReplayView({ data }: { data: Loaded }) {
         <aside className="side">
           <PlayerMatchup red={data.red} black={data.black} redAvatar={redAvatar} blackAvatar={blackAvatar} winner={winner} />
           <EvalChart scores={chartScores} qualities={qualities} current={ply} onSelect={goToPly} />
-          {scanError && <div className="error">分析失败：{scanError}</div>}
+          {scanError && (
+            <div className="error-notice" role="alert">
+              <CircleAlert size={16} strokeWidth={2} aria-hidden="true" />
+              <span>分析失败：{scanError}</span>
+            </div>
+          )}
           {!scanning && scanError && <button onClick={() => void scanAll()}>重新分析</button>}
           {detailed ? (
             <>

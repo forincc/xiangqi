@@ -1,4 +1,5 @@
-import type { Color } from '@xq/core';
+import { KING, type Color } from '@xq/core';
+import { PieceIcon } from './Board';
 
 export function formatClock(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -23,8 +24,8 @@ function clockClass(ms: number) {
 export function PlayerBar({ color, name, avatar, rating, active, clockMs, moveClockMs, note }: Props) {
   return (
     <div className={`player ${active ? 'active' : ''}`}>
-      <span className={`player-avatar ${color}${avatar ? ' has-image' : ''}`} aria-hidden="true">
-        {avatar ? <img src={avatar} alt="" /> : <span>{color === 'r' ? '帥' : '將'}</span>}
+      <span className={`player-avatar ${color}${avatar ? ' has-image' : ' is-piece'}`} aria-hidden="true">
+        {avatar ? <img src={avatar} alt="" /> : <PieceIcon color={color} type={KING} theme="wood" className="player-avatar-piece" label={color === 'r' ? '木纹红帅棋子' : '木纹黑将棋子'} />}
       </span>
       <span className="player-info">
         <span className="name">{name} {rating != null && <span className="rating">({rating})</span>}</span>

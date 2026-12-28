@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DEFAULT_TIME_CONTROL_KEY, TIME_CONTROLS } from '@xq/core';
 import { PageHeader } from '../components/PageHeader';
+import { AppFooter } from '../components/AppFooter';
 import { TimeControlPicker } from '../components/TimeControlPicker';
 import { call, ensureLogin, getSocket, useAuth } from '../lib/api';
 
-export function Lobby() {
+export function LobbyContent({ compact = false }: { compact?: boolean }) {
   const nav = useNavigate();
   const user = useAuth((s) => s.user);
   const [tcKey, setTcKey] = useState(() => {
@@ -19,23 +20,34 @@ export function Lobby() {
   const [active, setActive] = useState<string | null>(null);
   const [, tick] = useState(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const searchingRef = useRef<number | null>(null);
+  searchingRef.current = searching;
 
   const tc = TIME_CONTROLS.find((t) => t.key === tcKey)!.tc;
 
   useEffect(() => {
     let alive = true;
+    let mountedSocket: ReturnType<typeof getSocket> | null = null;
+    const onFound = ({ roomId }: { roomId: string }) => {
+      searchingRef.current = null;
+      nav(`/room/${roomId}`);
+    };
     ensureLogin()
       .then(() => {
+        if (!alive) return;
         const s = getSocket();
-        const onFound = ({ roomId }: { roomId: string }) => nav(`/room/${roomId}`);
+        mountedSocket = s;
         s.on('match:found', onFound);
         return call<{ roomId: string | null }>('me:active').then((r) => alive && setActive(r.roomId));
       })
       .catch((e: Error) => alive && setError(e.message));
     return () => {
       alive = false;
-      getSocket().off('match:found');
+      mountedSocket?.off('match:found', onFound);
       if (timer.current) clearInterval(timer.current);
+      if (searchingRef.current !== null) {
+        void call('match:cancel').catch(() => {});
+      }
     };
   }, [nav]);
 
@@ -79,9 +91,8 @@ export function Lobby() {
       nav(`/room/${code}`);
     });
 
-  return (
-    <div className="page">
-      <PageHeader title="在线对局" right={user && <span className="muted">{user.name}{!user.guest && ` · ${user.rating}`}</span>} />
+  const notices = (
+    <>
       {error && <div className="banner error">{error}</div>}
       {active && (
         <div className="banner row">
@@ -89,7 +100,53 @@ export function Lobby() {
           <button className="primary" onClick={() => nav(`/room/${active}`)}>回到对局</button>
         </div>
       )}
-      {user?.guest && <p className="muted">当前为游客身份：只能与游客匹配，不计等级分。到“我的”页面注册账号即可参与排位。</p>}
+      {user?.guest && <p className="muted lobby-guest-tip">当前为游客身份：只能与游客匹配，不计等级分。到“个人信息”页面注册账号即可参与排位。</p>}
+    </>
+  );
+
+  if (compact) {
+    return (
+      <div className="lobby-modal-inner">
+        {notices}
+        <div className="lobby-modal-sec">
+          <span className="lobby-modal-label">时限</span>
+          <TimeControlPicker value={tcKey} onChange={setTcKey} disabled={!!searching} />
+        </div>
+        <div className="lobby-modal-sec">
+          <span className="lobby-modal-label">随机匹配</span>
+          {searching ? (
+            <div className="row">
+              <span style={{ flex: 1 }}>正在寻找对手… {Math.floor((Date.now() - searching) / 1000)} 秒</span>
+              <button onClick={cancelMatch}>取消</button>
+            </div>
+          ) : (
+            <button className="primary primary-full" onClick={startMatch} disabled={busy}>开始匹配</button>
+          )}
+        </div>
+        <div className="lobby-modal-sec">
+          <span className="lobby-modal-label">好友对战</span>
+          <div className="lobby-modal-friends">
+            <button className="btn-bold" onClick={createRoom} disabled={busy || !!searching}>创建房间</button>
+            <span className="muted">或</span>
+            <input
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="6 位房间号"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              onKeyDown={(e) => e.key === 'Enter' && joinRoom()}
+            />
+            <button className="btn-bold" onClick={joinRoom} disabled={busy || !!searching}>加入 / 观战</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page page-with-footer">
+      <PageHeader title="在线对局" right={user && <span className="muted">{user.name}{!user.guest && ` · ${user.rating}`}</span>} />
+      {notices}
       <div className="card">
         <h3>时限</h3>
         <TimeControlPicker value={tcKey} onChange={setTcKey} disabled={!!searching} />
@@ -102,14 +159,14 @@ export function Lobby() {
             <button onClick={cancelMatch}>取消</button>
           </div>
         ) : (
-          <button className="primary" onClick={startMatch} disabled={busy}>开始匹配</button>
+          <button className="primary primary-lg" onClick={startMatch} disabled={busy}>开始匹配</button>
         )}
         <p className="muted">按等级分匹配，等待越久范围越宽。</p>
       </div>
       <div className="card">
         <h3>好友对战</h3>
         <div className="row">
-          <button onClick={createRoom} disabled={busy || !!searching}>创建房间</button>
+          <button className="btn-bold" onClick={createRoom} disabled={busy || !!searching}>创建房间</button>
           <span className="muted">或</span>
           <input
             inputMode="numeric"
@@ -120,9 +177,14 @@ export function Lobby() {
             onKeyDown={(e) => e.key === 'Enter' && joinRoom()}
             style={{ width: 150 }}
           />
-          <button onClick={joinRoom} disabled={busy || !!searching}>加入 / 观战</button>
+          <button className="btn-bold" onClick={joinRoom} disabled={busy || !!searching}>加入 / 观战</button>
         </div>
       </div>
+      <AppFooter />
     </div>
   );
+}
+
+export function Lobby() {
+  return <LobbyContent />;
 }

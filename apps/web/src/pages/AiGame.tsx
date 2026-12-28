@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Lightbulb, Undo2 } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { CircleAlert, Lightbulb, Undo2 } from 'lucide-react';
 import { Color, opposite } from '@xq/core';
 import { LEVELS, Level } from '@xq/engine';
 import { Board, MOVE_ANIMATION_MS } from '../components/Board';
 import { MoveList } from '../components/MoveList';
 import { MoreMenu } from '../components/MoreMenu';
 import { PageHeader } from '../components/PageHeader';
+import { SelectPicker } from '../components/TimeControlPicker';
+import { AppFooter } from '../components/AppFooter';
 import { PlayerBar } from '../components/PlayerBar';
 import { ResultDialog } from '../components/ResultDialog';
 import { EngineStatus, useEngineReady } from '../components/EngineLoader';
@@ -23,13 +25,92 @@ interface Setup {
   side: Color;
 }
 
+interface AiRouteState {
+  levelId?: number;
+  side?: Color | 'random';
+}
+
+function resolveSetup(levelId: number, side: Color | 'random'): Setup {
+  return {
+    level: LEVELS.find((l) => l.id === levelId) ?? LEVELS[2]!,
+    side: side === 'random' ? (Math.random() < 0.5 ? 'r' : 'b') : side,
+  };
+}
+
+/** 复用的「难度 / 执子」选择表单（供独立 /ai 页面与首页弹窗共同使用） */
+export function AiSetupFields({
+  level,
+  side,
+  onLevelChange,
+  onSideChange,
+}: {
+  level: number;
+  side: Color | 'random';
+  onLevelChange: (level: number) => void;
+  onSideChange: (side: Color | 'random') => void;
+}) {
+  return (
+    <div className="ai-setup-fields">
+      <div className="ai-setup-row">
+        <span className="ai-setup-label">难度</span>
+        <SelectPicker
+          value={String(level)}
+          options={LEVELS.map((l) => ({
+            value: String(l.id),
+            label: `${l.name} · ${l.desc}`,
+            content: (
+              <>
+                <strong>{l.name}</strong>
+                <span className="muted ai-level-desc"> · {l.desc}</span>
+              </>
+            ),
+          }))}
+          onChange={(val) => onLevelChange(Number(val))}
+          ariaLabel="选择难度"
+          menuLabel="难度"
+        />
+      </div>
+      <div className="ai-setup-row">
+        <span className="ai-setup-label">执子</span>
+        <SelectPicker
+          value={side}
+          options={[
+            { value: 'r', label: '执红先走', content: <strong>执红先走</strong> },
+            { value: 'b', label: '执黑后走', content: <strong>执黑后走</strong> },
+            { value: 'random', label: '随机', content: <strong>随机</strong> },
+          ]}
+          onChange={onSideChange}
+          ariaLabel="选择执子"
+          menuLabel="执子"
+        />
+      </div>
+    </div>
+  );
+}
+
 export function AiGame() {
   const engine = useEngineReady();
+  const location = useLocation();
+  const nav = useNavigate();
+  const routeState = (location.state as AiRouteState | null) ?? null;
   const [setup, setSetup] = useState<Setup | null>(null);
-  const [pendingSetup, setPendingSetup] = useState<Setup | null>(null);
+  const [pendingSetup, setPendingSetup] = useState<Setup | null>(() => {
+    if (routeState?.levelId != null && routeState?.side != null) {
+      return resolveSetup(routeState.levelId, routeState.side);
+    }
+    return null;
+  });
   const [startProgress, setStartProgress] = useState(0);
-  const [level, setLevel] = useState(() => Number(localStorage.getItem('xq.aiLevel') ?? 3));
-  const [side, setSide] = useState<Color | 'random'>('r');
+  const [level, setLevel] = useState(() => routeState?.levelId ?? Number(localStorage.getItem('xq.aiLevel') ?? 3));
+  const [side, setSide] = useState<Color | 'random'>(() => routeState?.side ?? 'r');
+
+  useEffect(() => {
+    if (routeState?.levelId != null && routeState?.side != null) {
+      nav(location.pathname, { replace: true, state: null });
+    }
+    // 仅在首次挂载时消费首页弹窗传来的开局参数
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!pendingSetup) return;
@@ -53,44 +134,28 @@ export function AiGame() {
 
   if (!setup) {
     return (
-      <div className="page">
-        <PageHeader title="人机对战" />
+      <div className="page page-with-footer">
         <div className="card">
-          <h3>难度</h3>
-          <div className="seg">
-            {LEVELS.map((l) => (
-              <button key={l.id} className={level === l.id ? 'on' : ''} onClick={() => setLevel(l.id)} title={l.desc}>
-                {l.name}
-              </button>
-            ))}
-          </div>
-          <p className="muted">{LEVELS.find((l) => l.id === level)?.desc}</p>
-          <h3>执子</h3>
-          <div className="seg">
-            <button className={side === 'r' ? 'on' : ''} onClick={() => setSide('r')}>执红先走</button>
-            <button className={side === 'b' ? 'on' : ''} onClick={() => setSide('b')}>执黑后走</button>
-            <button className={side === 'random' ? 'on' : ''} onClick={() => setSide('random')}>随机</button>
-          </div>
+          <PageHeader title="人机对战" plain />
+          <AiSetupFields level={level} side={side} onLevelChange={setLevel} onSideChange={setSide} />
           <div style={{ marginTop: 16 }}>
             <button
-              className="primary"
+              className="primary primary-lg"
               onClick={() => {
                 localStorage.setItem('xq.aiLevel', String(level));
                 setStartProgress(0);
-                setPendingSetup({
-                  level: LEVELS.find((l) => l.id === level)!,
-                  side: side === 'random' ? (Math.random() < 0.5 ? 'r' : 'b') : side,
-                });
+                setPendingSetup(resolveSetup(level, side));
               }}
             >
               开始对局
             </button>
           </div>
         </div>
+        <AppFooter />
       </div>
     );
   }
-  return <AiBoard setup={setup} onExit={() => setSetup(null)} />;
+  return <AiBoard setup={setup} onExit={() => nav('/', { state: { openModal: 'ai' } })} />;
 }
 
 function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
@@ -121,6 +186,7 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
   useEffect(() => {
     if (game.over || game.turn !== ai) return;
     const my = ++epoch.current;
+    setError(null);
     setThinking(true);
     const t0 = Date.now();
     const minDelay = game.history.at(-1)?.color === me ? MOVE_ANIMATION_MS + 300 : 400;
@@ -155,6 +221,7 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
     if (undosLeft === 0 || game.history.length === 0 || (game.history.length === 1 && ai === 'r')) return;
     epoch.current++;
     hintEpoch.current++;
+    setError(null);
     setThinking(false);
     setHint(null);
     // 撤回到上一次轮到我走的局面
@@ -167,6 +234,7 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
   const askHint = async () => {
     if (hintBusy || hintsLeft === 0) return;
     const request = ++hintEpoch.current;
+    setError(null);
     setHintBusy(true);
     setHint(null);
     try {
@@ -195,6 +263,7 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
     epoch.current++;
     hintEpoch.current++;
     saved.current = false;
+    setError(null);
     setThinking(false);
     setHint(null);
     setHintBusy(false);
@@ -242,7 +311,12 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
         </div>
         <aside className="side">
           <PlayerBar color={top} name={setup.level.name} active={!game.over && game.turn === top} />
-          {error && <div className="error">{error}</div>}
+          {error && (
+            <div className="error-notice" role="alert">
+              <CircleAlert size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
           <MoveList history={game.history} />
           <div className="actions ai-actions">
             <button className="hint-button" onClick={askHint} disabled={game.over || game.turn !== me || thinking || hintBusy || hintsLeft === 0}>
@@ -256,8 +330,7 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
                 {savedMoves === moveSignature ? '棋谱已导出' : '导出棋谱'}
               </button>
               <button onClick={resign} disabled={game.over}>认输</button>
-              <button onClick={restart}>重新开始</button>
-              <button onClick={onExit}>调整设置</button>
+              <button onClick={onExit}>重新开始</button>
             </MoreMenu>
           </div>
           <PlayerBar color={me} name="我" avatar={myAvatar} active={!game.over && game.turn === me} />

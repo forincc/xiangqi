@@ -77,6 +77,28 @@ async function init(base: string) {
   mod = m;
 }
 
+function formatError(err: unknown, lines: string[]): string {
+  let msg: string;
+  if (err instanceof Error) msg = err.message || err.name;
+  else if (typeof err === 'string') msg = err;
+  else if (err && typeof err === 'object') {
+    const rawMsg = (err as { message?: unknown }).message;
+    if (typeof rawMsg === 'string' && rawMsg) msg = rawMsg;
+    else {
+      try {
+        const json = JSON.stringify(err);
+        msg = json && json !== '{}' ? json : (err as { name?: string }).name || '引擎运行出错';
+      } catch {
+        msg = (err as { name?: string }).name || '引擎运行出错';
+      }
+    }
+  } else {
+    msg = String(err);
+  }
+  const errLine = [...lines].reverse().find((line) => line.startsWith('info string ERR '));
+  return errLine ? `${msg}（${errLine.replace('info string ERR ', '').trim()}）` : msg;
+}
+
 ctx.onmessage = async (e: MessageEvent) => {
   const msg = e.data;
   try {
@@ -91,6 +113,13 @@ ctx.onmessage = async (e: MessageEvent) => {
       out = [];
     }
   } catch (err) {
-    ctx.postMessage({ type: 'error', id: msg.id, message: err instanceof Error ? err.message : String(err) });
+    console.error('[xq-engine]', err, out);
+    const message = formatError(err, out);
+    const isFatal =
+      (err && typeof err === 'object' && (err as { name?: string }).name === 'ExitStatus') ||
+      message.includes('Aborted(');
+    if (isFatal) mod = null;
+    out = [];
+    ctx.postMessage({ type: 'error', id: msg.id, message });
   }
 };

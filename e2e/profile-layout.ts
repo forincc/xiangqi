@@ -40,22 +40,19 @@ try {
   await page.getByRole('button', { name: '退出登录' }).waitFor();
   const avatar = page.getByRole('button', { name: '更换头像' });
   assert(await avatar.locator('svg').count() === 1, '未设置头像时应显示灰色默认头像');
-  assert((await avatar.evaluate((button) => getComputedStyle(button).backgroundColor)) === 'rgb(217, 217, 217)', '默认头像应为灰色');
+  assert((await avatar.evaluate((button) => getComputedStyle(button).backgroundColor)) === 'rgb(236, 235, 232)', '默认头像应为浅灰色');
   const stats = await page.locator('.profile-account-stats').innerText();
   assert(stats.includes('等级分：1500') && stats.includes('对局：0') && stats.includes('胜率：0%'), '账号卡应显示带冒号的等级分、对局与胜率');
   const list = page.getByRole('region', { name: '最近对局' });
-  await list.locator('.profile-game-item').nth(29).waitFor();
-  const first = list.locator('.profile-game-item').first();
+  await list.locator('.match-row').nth(29).waitFor();
+  const first = list.locator('.match-row').first();
   const firstText = await first.innerText();
   assert(!firstText.includes('（红）') && !firstText.includes('（黑）'), '最近对局不应显示红黑括号');
-  assert(!firstText.includes('20+0') && !firstText.includes('28 步'), '对局时间下方不应显示步数和时限');
+  assert(!firstText.includes('20+0'), '最近对局不应显示时限');
+  assert(await first.locator('svg.outcome-badge').count() === 1, '最近对局应显示胜负和圆形徽章');
+  assert(await first.locator('.match-row-opp').innerText() === opponent.name, '最近对局应仅显示对方用户名');
   const expectedTime = await page.evaluate((createdAt) => new Date(createdAt).toLocaleString(), games[0].createdAt);
-  assert(await first.locator('time').innerText() === expectedTime, '时间文字应只包含日期和时间');
-  const colors = await first.evaluate((item) => ({
-    red: getComputedStyle(item.querySelector('.profile-game-name.red')!).color,
-    black: getComputedStyle(item.querySelector('.profile-game-name.black')!).color,
-  }));
-  assert(colors.red === 'rgb(179, 38, 30)' && colors.black === 'rgb(31, 26, 23)', '双方用户名应按红黑颜色显示');
+  assert(await first.locator('time.match-row-meta').innerText() === `28 步 · ${expectedTime}`, '时间栏应显示步数与日期时间');
   const listSize = await list.evaluate((element) => ({ height: element.clientHeight, total: element.scrollHeight }));
   assert(listSize.height <= 353 && listSize.total > listSize.height, '列表应只显示约五条并允许滚动');
 
@@ -67,8 +64,6 @@ try {
       const avatar = card.querySelector('.profile-avatar')!.getBoundingClientRect();
       const stats = card.querySelector('.profile-account-stats')!.getBoundingClientRect();
       const cardBox = card.getBoundingClientRect();
-      const logout = document.querySelector('.profile-logout-desktop')!.getBoundingClientRect();
-      const mobileLogout = document.querySelector('.profile-logout button')!.getBoundingClientRect();
       return {
         avatarRight: avatar.right,
         avatarBottom: avatar.bottom,
@@ -76,41 +71,32 @@ try {
         titleLeft: title.left,
         titleTop: title.top,
         statsTop: stats.top,
-        logoutTop: logout.top,
-        logoutLeft: logout.left,
-        logoutRight: logout.right,
-        mobileLogoutTop: mobileLogout.top,
-        mobileLogoutLeft: mobileLogout.left,
-        mobileLogoutRight: mobileLogout.right,
-        mobileLogoutWidth: mobileLogout.width,
         cardRight: cardBox.right,
         cardBottom: cardBox.bottom,
       };
     });
     assert(boxes.avatarRight + 8 <= boxes.titleLeft, `${label} 头像应在用户名左侧`);
-    if (width <= 560) {
-      assert(boxes.statsTop < boxes.avatarBottom, '手机上统计应在头像右侧');
-      assert(boxes.logoutRight === 0 && boxes.mobileLogoutTop > boxes.cardBottom, '手机上退出按钮应位于页面底部');
-      assert(boxes.mobileLogoutWidth > width - 40 && boxes.mobileLogoutRight <= width, '手机上退出按钮应占满内容宽度');
-    } else {
-      assert(boxes.statsTop < boxes.avatarBottom, '桌面上统计应在头像右侧');
-      assert(boxes.mobileLogoutWidth === 0 && boxes.logoutLeft > boxes.titleRight, '宽屏退出按钮应在账号信息右侧');
-      assert(boxes.logoutRight <= boxes.cardRight - 10, '宽屏退出按钮应留在账号卡内');
-    }
+    assert(boxes.statsTop < boxes.avatarBottom, `${label} 统计应在头像右侧`);
+    const securityCard = page.locator('.card', { hasText: '账号安全' });
+    const logoutBtn = securityCard.getByRole('button', { name: '退出登录' });
+    assert(await logoutBtn.isVisible(), `${label} 退出登录按钮应位于账号安全卡片内`);
+    const secBox = (await securityCard.boundingBox())!;
+    const outBox = (await logoutBtn.boundingBox())!;
+    assert(outBox.x >= secBox.x && outBox.x + outBox.width <= secBox.x + secBox.width, `${label} 退出登录按钮应留在账号安全卡片边界内`);
     await page.locator('.card').first().screenshot({ path: `/private/tmp/xiangqi-profile-layout-${label}.png` });
-    const players = await first.locator('.profile-game-players').boundingBox();
-    const time = await first.locator('.profile-game-time').boundingBox();
+    const players = await first.locator('.match-row-opp').boundingBox();
+    const time = await first.locator('.match-row-meta').boundingBox();
     assert(!!players && !!time, `${label} 对局名称与时间应可见`);
-    if (width > 760) assert(Math.abs(players.y + players.height / 2 - time.y - time.height / 2) < 5, '宽屏名称与时间应同一行');
+    if (width > 560) assert(Math.abs(players.y + players.height / 2 - time.y - time.height / 2) < 5, '宽屏名称与时间应同一行');
     else assert(time.y >= players.y + players.height - 1, '窄屏时间应位于用户名下方');
-    await page.locator('.card', { hasText: '最近对局' }).screenshot({ path: `/private/tmp/xiangqi-profile-games-${label}.png` });
+    await page.locator('.profile-modal-games').screenshot({ path: `/private/tmp/xiangqi-profile-games-${label}.png` });
   }
   await list.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
     element.dispatchEvent(new Event('scroll', { bubbles: true }));
   });
-  await list.locator('.profile-game-item').nth(34).waitFor();
-  assert(await list.locator('.profile-game-item').count() === 35, '滚动到底应加载更早对局');
+  await list.locator('.match-row').nth(34).waitFor();
+  assert(await list.locator('.match-row').count() === 35, '滚动到底应加载更早对局');
 
   const image = await page.evaluate(() => {
     const canvas = document.createElement('canvas');

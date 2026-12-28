@@ -8,8 +8,10 @@ const errors = watchErrors(page, 'ai');
 await page.goto(BASE + '#/ai');
 // 等待引擎加载（首次需下载 50MB 权重）
 await page.getByRole('button', { name: '开始对局' }).and(page.locator(':not([disabled])')).waitFor({ timeout: 120000 });
-await page.getByRole('button', { name: '中级' }).click();
-await page.getByRole('button', { name: '执红先走' }).click();
+await page.getByRole('button', { name: '选择难度' }).click();
+await page.getByRole('menuitemradio', { name: /^中级/ }).click();
+await page.getByRole('button', { name: '选择执子' }).click();
+await page.getByRole('menuitemradio', { name: '执红先走' }).click();
 await page.getByRole('button', { name: '开始对局' }).click();
 await page.locator('svg.board').waitFor();
 

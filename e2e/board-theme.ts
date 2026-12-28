@@ -3,7 +3,17 @@ import { BASE, assert, boardFen, clickMove, launch } from './helpers';
 const browser = await launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  const openSettings = async () => {
+    await page.getByRole('button', { name: '菜单' }).click();
+    await page.getByRole('menuitem', { name: '设置' }).click();
+    await page.getByRole('dialog', { name: '设置' }).waitFor();
+  };
+  const closeSettings = async () => {
+    await page.getByRole('button', { name: '关闭设置' }).click();
+    await page.getByRole('dialog', { name: '设置' }).waitFor({ state: 'hidden' });
+  };
   await page.goto(BASE + '#/profile');
+  await openSettings();
   const wood = page.getByRole('button', { name: '木质' });
   const horn = page.getByRole('button', { name: '牛角' });
   const defaultGem = page.getByRole('button', { name: '玛瑙' });
@@ -19,6 +29,7 @@ try {
   assert(await preview.locator('.piece-face').count() === 1, '牛角预览应绘制完整棋子');
   const previewGlyph = await preview.locator('.piece-text path').getAttribute('d');
   await page.screenshot({ path: '/private/tmp/xiangqi-theme-settings.png' });
+  await closeSettings();
 
   await page.goto(BASE + '#/custom');
   const board = page.locator('svg.board');
@@ -34,13 +45,13 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await board.screenshot({ path: '/private/tmp/xiangqi-horn-mobile.png' });
 
-  await page.goto(BASE + '#/profile');
+  await openSettings();
   await page.getByRole('button', { name: '木质' }).click();
   const woodPreview = page.locator('.theme-piece-preview.wood');
   assert(await woodPreview.locator('.piece-texture').count() === 1 && await woodPreview.locator('.piece-face').count() === 1, '木质预览应使用木纹材质绘制红帅棋子');
   const woodPreviewGlyph = await woodPreview.locator('.piece-text path').getAttribute('d');
-  await page.locator('.card', { hasText: '象棋样式' }).screenshot({ path: '/private/tmp/xiangqi-theme-settings-mobile-wood.png' });
-  await page.goto(BASE + '#/custom');
+  await page.locator('.settings-modal .card', { hasText: '象棋样式' }).screenshot({ path: '/private/tmp/xiangqi-theme-settings-mobile-wood.png' });
+  await closeSettings();
   assert(await board.getAttribute('data-theme') === 'wood', '切回木质应恢复原样式');
   assert(woodPreviewGlyph === await board.locator('[data-square="85"] .piece-text path').getAttribute('d'), '木质预览应复用棋盘红帅字形');
   await board.screenshot({ path: '/private/tmp/xiangqi-wood-desktop.png' });
@@ -60,14 +71,14 @@ try {
   });
   assert(!!woodAppearance.redTexture && woodAppearance.redTexture === woodAppearance.blackTexture && woodAppearance.ringDisplay === 'none', '木质应使用木纹材质贴图并隐藏内圈');
 
-  await page.goto(BASE + '#/profile');
+  await openSettings();
   const jade = page.getByRole('button', { name: '白玉' });
   await jade.click();
   assert(await jade.getAttribute('aria-pressed') === 'true', '白玉按钮应显示选中');
   const jadePreview = page.locator('.theme-piece-preview.jade');
   assert(await jadePreview.locator('.piece-texture').count() === 1 && await jadePreview.locator('.piece-face').count() === 1, '白玉预览应使用白玉材质贴图');
   const jadePreviewGlyph = await jadePreview.locator('.piece-text path').getAttribute('d');
-  await page.goto(BASE + '#/custom');
+  await closeSettings();
   assert(await board.getAttribute('data-theme') === 'jade', '对局应使用白玉样式');
   assert(jadePreviewGlyph === await board.locator('[data-square="54"] .piece-text path').getAttribute('d'), '白玉预览应复用棋盘红兵字形');
   const jadeAppearance = await board.evaluate((svg) => {
@@ -99,7 +110,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await board.screenshot({ path: '/private/tmp/xiangqi-jade-mobile.png' });
 
-  await page.goto(BASE + '#/profile');
+  await openSettings();
   const gem = page.getByRole('button', { name: '玛瑙' });
   await gem.click();
   assert(await gem.getAttribute('aria-pressed') === 'true', '玛瑙按钮应显示选中');
@@ -107,7 +118,7 @@ try {
   const gemPreview = page.locator('.theme-piece-preview.gem');
   assert(await gemPreview.locator('.piece-texture').count() === 1 && await gemPreview.locator('.piece-face').count() === 1, '玛瑙预览应使用玛瑙材质贴图');
   const gemPreviewGlyph = await gemPreview.locator('.piece-text path').getAttribute('d');
-  await page.goto(BASE + '#/custom');
+  await closeSettings();
   assert(await board.getAttribute('data-theme') === 'gem', '对局应使用玛瑙样式');
   assert(gemPreviewGlyph === await board.locator('[data-square="81"] .piece-text path').getAttribute('d'), '玛瑙预览应复用棋盘红车字形');
   const gemAppearance = await board.evaluate((svg) => {

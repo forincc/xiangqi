@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Lightbulb, Undo2 } from 'lucide-react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { CircleAlert, Lightbulb, Undo2 } from 'lucide-react';
 import { Color, opposite } from '@xq/core';
 import { LEVELS, Level } from '@xq/engine';
 import { Board, MOVE_ANIMATION_MS } from '../components/Board';
-import { BoardEditor } from '../components/BoardEditor';
 import { EngineStatus, useEngineReady } from '../components/EngineLoader';
 import { MoreMenu } from '../components/MoreMenu';
 import { MoveList } from '../components/MoveList';
@@ -12,7 +11,6 @@ import { PageHeader } from '../components/PageHeader';
 import { PlayerBar } from '../components/PlayerBar';
 import { ResultDialog } from '../components/ResultDialog';
 import { useMyAvatar } from '../lib/avatar';
-import { initialEditorState } from '../lib/customPosition';
 import { newId } from '../lib/db';
 import { getEngine } from '../lib/engine';
 import { exportPgn } from '../lib/exportPgn';
@@ -29,32 +27,29 @@ function loadCustomLevel(): number {
 
 export function CustomEndgame() {
   const engine = useEngineReady();
-  const [editorState, setEditorState] = useState<{ board: Int8Array; turn: Color }>(() => initialEditorState());
-  const [battleFen, setBattleFen] = useState<string | null>(null);
+  const location = useLocation();
+  const nav = useNavigate();
+  const startFen = (location.state as { startFen?: string } | null)?.startFen ?? null;
 
-  if (battleFen === null) {
-    return (
-      <div className="page custom-editor-page">
-        <PageHeader title="编辑棋盘" />
-        <BoardEditor
-          board={editorState.board}
-          turn={editorState.turn}
-          onChange={(board, turn) => setEditorState({ board, turn })}
-          onStart={(fen) => setBattleFen(fen)}
-        />
-      </div>
-    );
+  if (!startFen) {
+    return <Navigate to="/" replace state={{ openModal: 'custom' }} />;
   }
 
   if (!engine.ready) return <EngineStatus {...engine} fullPage />;
 
-  return <CustomBattle key={battleFen} startFen={battleFen} onEdit={() => setBattleFen(null)} />;
+  return (
+    <CustomBattle
+      key={startFen}
+      startFen={startFen}
+      onEdit={() => nav('/', { state: { openModal: 'custom', editorFen: startFen } })}
+    />
+  );
 }
 
 function CustomBattle({ startFen, onEdit }: { startFen: string; onEdit: () => void }) {
   const nav = useNavigate();
   const startTurn: Color = startFen.split(' ')[1] === 'b' ? 'b' : 'r';
-  const { game, version, move, undo, reset, refresh } = useGame(startFen);
+  const { game, version, move, undo, reset } = useGame(startFen);
   const myAvatar = useMyAvatar();
 
   const [aiSide, setAiSide] = useState<Color>(startTurn);
@@ -188,6 +183,7 @@ function CustomBattle({ startFen, onEdit }: { startFen: string; onEdit: () => vo
   const askHint = async () => {
     if (hintBusy || game.over || game.turn !== humanSide || thinking) return;
     const req = ++hintEpoch.current;
+    setError(null);
     setHintBusy(true);
     setHint(null);
     try {
@@ -222,15 +218,6 @@ function CustomBattle({ startFen, onEdit }: { startFen: string; onEdit: () => vo
     setSavedMoves(null);
     reset(startFen);
     void getEngine().newGame();
-  };
-
-  const resign = () => {
-    if (!confirm('确定认输吗？')) return;
-    epoch.current++;
-    hintEpoch.current++;
-    setThinking(false);
-    game.finish({ winner: aiSide, reason: 'resign' });
-    refresh();
   };
 
   const moveSignature = game.moves().join(' ');
@@ -328,7 +315,12 @@ function CustomBattle({ startFen, onEdit }: { startFen: string; onEdit: () => vo
             </div>
           </div>
           <div className="status">{statusText}</div>
-          {error && <div className="error">{error}</div>}
+          {error && (
+            <div className="error-notice" role="alert">
+              <CircleAlert size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
           <MoveList history={game.history} blackFirst={startTurn === 'b'} />
           <div className="actions ai-actions">
             <button
@@ -350,7 +342,6 @@ function CustomBattle({ startFen, onEdit }: { startFen: string; onEdit: () => vo
               <button onClick={() => void saveRecord()} disabled={game.history.length === 0}>
                 {savedMoves === moveSignature ? '棋谱已导出' : '导出棋谱'}
               </button>
-              <button onClick={resign} disabled={game.over}>认输</button>
             </MoreMenu>
           </div>
           {playerBar(bottom)}

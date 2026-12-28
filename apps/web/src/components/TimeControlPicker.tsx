@@ -1,22 +1,39 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { TIME_CONTROLS } from '@xq/core';
 
-export function TimeControlPicker({ value, onChange, disabled }: {
-  value: string;
-  onChange: (value: string) => void;
-  disabled: boolean;
+export interface SelectOption<T extends string = string> {
+  value: T;
+  label: string;
+  content?: ReactNode;
+  title?: string;
+}
+
+export function SelectPicker<T extends string>({
+  value,
+  options: items,
+  onChange,
+  disabled = false,
+  ariaLabel,
+  menuLabel,
+}: {
+  value: T;
+  options: readonly SelectOption<T>[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  ariaLabel: string;
+  menuLabel: string;
 }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const options = useRef<(HTMLButtonElement | null)[]>([]);
-  const selectedIndex = TIME_CONTROLS.findIndex((control) => control.key === value);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const selectedIndex = items.findIndex((item) => item.value === value);
 
   useEffect(() => {
     if (!open) return;
-    options.current[selectedIndex]?.focus();
+    optionRefs.current[selectedIndex]?.focus();
     const closeOutside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -29,7 +46,7 @@ export function TimeControlPicker({ value, onChange, disabled }: {
   }, [disabled]);
 
   const focusOption = (index: number) => {
-    options.current[(index + TIME_CONTROLS.length) % TIME_CONTROLS.length]?.focus();
+    optionRefs.current[(index + items.length) % items.length]?.focus();
   };
 
   const onOptionKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -38,7 +55,7 @@ export function TimeControlPicker({ value, onChange, disabled }: {
       focusOption(index + (event.key === 'ArrowDown' ? 1 : -1));
     } else if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault();
-      focusOption(event.key === 'Home' ? 0 : TIME_CONTROLS.length - 1);
+      focusOption(event.key === 'Home' ? 0 : items.length - 1);
     } else if (event.key === 'Escape') {
       setOpen(false);
       trigger.current?.focus();
@@ -47,7 +64,7 @@ export function TimeControlPicker({ value, onChange, disabled }: {
 
   return (
     <div
-      className="time-control-picker"
+      className={open ? 'time-control-picker open' : 'time-control-picker'}
       ref={root}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
@@ -58,7 +75,7 @@ export function TimeControlPicker({ value, onChange, disabled }: {
         className="time-control-trigger"
         ref={trigger}
         data-value={value}
-        aria-label="选择时限"
+        aria-label={ariaLabel}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -71,32 +88,62 @@ export function TimeControlPicker({ value, onChange, disabled }: {
           } else if (event.key === 'Escape') setOpen(false);
         }}
       >
-        <span>{TIME_CONTROLS[selectedIndex]?.label}</span>
+        <span>{items[selectedIndex]?.content ?? items[selectedIndex]?.label}</span>
         <ChevronDown size={18} aria-hidden="true" />
       </button>
       {open && (
-        <div className="time-control-options" id={menuId} role="menu" aria-label="时限">
-          {TIME_CONTROLS.map((control, index) => (
+        <div className="time-control-options" id={menuId} role="menu" aria-label={menuLabel}>
+          {items.map((item, index) => (
             <button
               type="button"
               role="menuitemradio"
-              aria-checked={control.key === value}
-              data-value={control.key}
-              key={control.key}
-              ref={(element) => { options.current[index] = element; }}
+              aria-checked={item.value === value}
+              data-value={item.value}
+              title={item.title}
+              key={item.value}
+              ref={(element) => { optionRefs.current[index] = element; }}
               onKeyDown={(event) => onOptionKeyDown(event, index)}
               onClick={() => {
-                onChange(control.key);
+                onChange(item.value);
                 setOpen(false);
                 trigger.current?.focus();
               }}
             >
-              <span className="time-control-check">{control.key === value && <Check size={16} aria-hidden="true" />}</span>
-              <span>{control.label}</span>
+              <span className="time-control-check">{item.value === value && <Check size={16} aria-hidden="true" />}</span>
+              <span>{item.content ?? item.label}</span>
             </button>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+export function TimeControlPicker({ value, onChange, disabled }: {
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) {
+  return (
+    <SelectPicker
+      value={value}
+      options={TIME_CONTROLS.map((control) => {
+        const sep = control.label.indexOf('：');
+        const content =
+          sep > 0 ? (
+            <>
+              <strong>{control.label.slice(0, sep)}</strong>
+              <span className="ai-level-desc">{control.label.slice(sep)}</span>
+            </>
+          ) : (
+            <strong>{control.label}</strong>
+          );
+        return { value: control.key, label: control.label, content };
+      })}
+      onChange={onChange}
+      disabled={disabled}
+      ariaLabel="选择时限"
+      menuLabel="时限"
+    />
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Lightbulb, Swords, Undo2 } from 'lucide-react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { CircleAlert, Lightbulb, Swords, Undo2 } from 'lucide-react';
 import { RESULT_TEXT } from '@xq/core';
 import { Board, MOVE_ANIMATION_MS } from '../components/Board';
 import { MoveList } from '../components/MoveList';
@@ -36,53 +36,47 @@ export function Puzzles() {
     return <PuzzleStage key={id} puzzle={puzzle} solved={solved} onSolved={handleSolved} />;
   }
 
-  return <PuzzleList solved={solved} />;
+  return <Navigate to="/" replace state={{ openModal: 'puzzles' }} />;
 }
 
-function PuzzleList({ solved }: { solved: Set<number> }) {
+/** 复用的 40 关网格（供首页「残局闯关」弹窗使用） */
+export function PuzzleGrid({ solved, className = '', onPick }: { solved: Set<number>; className?: string; onPick?: () => void }) {
   const nextId = useMemo(() => nextChallengePuzzleId(solved), [solved]);
-  const pct = PUZZLES.length ? Math.round((solved.size / PUZZLES.length) * 100) : 0;
 
   return (
-    <div className="page puzzle-list-page">
-      <PageHeader title="残局闯关" />
-      <div className="card puzzle-summary">
-        <div className="puzzle-summary-head">
-          <strong>闯关进度</strong>
-          <span className="muted">已通关 {solved.size} / {PUZZLES.length} 关（{pct}%）</span>
-        </div>
-        <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-          <div style={{ width: `${pct}%` }} />
-        </div>
-      </div>
-
-      <div className="puzzle-grid">
-        {PUZZLES.map((p) => {
-          const done = solved.has(p.id);
-          const unlocked = isPuzzleUnlocked(p.id, solved);
-          const current = !done && p.id === nextId;
-          const cls = ['puzzle-cell', done ? 'done' : '', !unlocked ? 'locked' : '', current ? 'current' : ''].filter(Boolean).join(' ');
-          const content = (
-            <>
-              <div className="puzzle-cell-title"><span className="puzzle-cell-number">{p.id}</span>·{p.title}</div>
-              {!done && (
-                <div className="puzzle-cell-state">
-                  {!unlocked ? '未解锁' : current ? '当前挑战' : '可挑战'}
-                </div>
-              )}
-            </>
-          );
-          return unlocked ? (
-            <Link key={p.id} to={`/puzzles/${p.id}`} className={cls} data-level={p.id} aria-label={`第 ${p.id} 关，${p.title}${done ? '，已通关' : ''}`}>
-              {content}
-            </Link>
-          ) : (
-            <button key={p.id} type="button" disabled className={cls} data-level={p.id} aria-label={`第 ${p.id} 关，${p.title}，未解锁`}>
-              {content}
-            </button>
-          );
-        })}
-      </div>
+    <div className={['puzzle-grid', className].filter(Boolean).join(' ')}>
+      {PUZZLES.map((p) => {
+        const done = solved.has(p.id);
+        const unlocked = isPuzzleUnlocked(p.id, solved);
+        const current = !done && p.id === nextId;
+        const cls = ['puzzle-cell', done ? 'done' : '', !unlocked ? 'locked' : '', current ? 'current' : ''].filter(Boolean).join(' ');
+        const content = (
+          <>
+            <div className="puzzle-cell-title"><span className="puzzle-cell-number">{p.id}</span>·{p.title}</div>
+            {!done && (
+              <div className="puzzle-cell-state">
+                {!unlocked ? '未解锁' : current ? '当前挑战' : '可挑战'}
+              </div>
+            )}
+          </>
+        );
+        return unlocked ? (
+          <Link
+            key={p.id}
+            to={`/puzzles/${p.id}`}
+            className={cls}
+            data-level={p.id}
+            aria-label={`第 ${p.id} 关，${p.title}${done ? '，已通关' : ''}`}
+            onClick={onPick}
+          >
+            {content}
+          </Link>
+        ) : (
+          <button key={p.id} type="button" disabled className={cls} data-level={p.id} aria-label={`第 ${p.id} 关，${p.title}，未解锁`}>
+            {content}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -104,8 +98,8 @@ function PuzzleStage({
   if (!puzzle) {
     return (
       <div className="page">
-        <PageHeader title="残局闯关" backTo="/puzzles" backLabel="‹ 关卡" />
         <div className="card">
+          <PageHeader title="残局闯关" plain />
           <p>找不到指定的残局关卡。</p>
           <button className="primary" onClick={() => nav('/puzzles')}>返回关卡列表</button>
         </div>
@@ -117,8 +111,8 @@ function PuzzleStage({
     const nextId = nextChallengePuzzleId(solved);
     return (
       <div className="page">
-        <PageHeader title={`第 ${puzzle.id} 关`} backTo="/puzzles" backLabel="‹ 关卡" />
         <div className="card">
+          <PageHeader title={`第 ${puzzle.id} 关`} plain />
           <h3>尚未解锁</h3>
           <p className="muted">请先通关前置关卡后再来挑战第 {puzzle.id} 关。</p>
           <div className="row" style={{ marginTop: 12 }}>
@@ -321,7 +315,7 @@ function PuzzleBoard({
 
   return (
     <div className="page game-page puzzle-game">
-      <PageHeader title={`第 ${puzzle.id} 关 · ${puzzle.title}`} backTo="/puzzles" backLabel="‹ 关卡" />
+      <PageHeader title={`第 ${puzzle.id} 关 · ${puzzle.title}`} />
 
       <div className="game-layout">
         <div className="board-wrap">
@@ -340,13 +334,18 @@ function PuzzleBoard({
             {solved.has(puzzle.id) && <span className="puzzle-solved-badge">已通关</span>}
           </div>
           <div className={`puzzle-feedback ${feedbackTone}`}>{feedback}</div>
-          {error && <div className="error">{error}</div>}
+          {error && (
+            <div className="error-notice" role="alert">
+              <CircleAlert size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
           <MoveList history={game.history} />
           <div className="actions puzzle-actions">
             <button className="hint-button" onClick={() => void askHint()} disabled={phase !== 'play' || hintBusy}>
               <Lightbulb size={18} aria-hidden="true" />提示
             </button>
-            <button className="icon-label-button" onClick={() => nav('/puzzles')}>
+            <button className="icon-label-button primary" onClick={() => nav('/puzzles')}>
               <Undo2 size={18} aria-hidden="true" />
               返回列表
             </button>
