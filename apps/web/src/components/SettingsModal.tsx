@@ -6,7 +6,7 @@ import { KING, PAWN, ROOK } from '@xq/core';
 import { PieceArtwork, PieceHighlightGradient } from './Board';
 import { AccountSections, DefaultUserIcon, useAccountAuth } from './AccountSections';
 import { useBoardTheme, type BoardSurface } from '../lib/boardTheme';
-import { setSoundEnabled, soundEnabled } from '../lib/sound';
+import { VOICE_PACKS, setSoundEnabled, setVoicePack, soundEnabled, voicePack, type VoicePack } from '../lib/sound';
 
 type ModalPanel = 'account' | 'settings' | null;
 
@@ -49,7 +49,9 @@ function HomeIcon() {
 export function TopMenuButton({ className = '' }: { className?: string }) {
   const location = useLocation();
   const nav = useNavigate();
-  const isHome = location.pathname === '/';
+  const isSubPage = location.pathname !== '/';
+  const hasHomeModule = !isSubPage && Boolean((location.state as { openModal?: string } | null)?.openModal);
+  const showHomeItem = isSubPage || hasHomeModule;
   const { user, registered } = useAccountAuth();
   const openAccount = useSettingsModal((state) => state.openAccount);
   const openSettings = useSettingsModal((state) => state.openSettings);
@@ -121,10 +123,10 @@ export function TopMenuButton({ className = '' }: { className?: string }) {
             </span>
             <span>设置</span>
           </button>
-          {!isHome && (
+          {showHomeItem && (
             <button
               type="button"
-              className="top-menu-item"
+              className={`top-menu-item${hasHomeModule ? ' top-menu-home-mobile-only' : ''}`}
               role="menuitem"
               onClick={() => {
                 setMenuOpen(false);
@@ -145,6 +147,7 @@ export function TopMenuButton({ className = '' }: { className?: string }) {
 
 function PreferencesCard() {
   const [sound, setSound] = useState(soundEnabled());
+  const [voice, setVoice] = useState<VoicePack>(voicePack());
   const boardTheme = useBoardTheme((state) => state.theme);
   const setBoardTheme = useBoardTheme((state) => state.setTheme);
   const boardSurface = useBoardTheme((state) => state.surface);
@@ -241,7 +244,7 @@ function PreferencesCard() {
           <label className="setting-switch-row">
             <span className="setting-switch-text">
               <span className="setting-switch-title">音效</span>
-              <span className="setting-switch-desc">走棋、将军、绝杀等音效</span>
+              <span className="setting-switch-desc">走棋、吃子、将军、绝杀等音效</span>
             </span>
             <span className="switch-control">
               <input
@@ -253,6 +256,26 @@ function PreferencesCard() {
               <span className="switch-track" aria-hidden="true" />
             </span>
           </label>
+          <div className="setting-voice-row">
+            <div className="setting-switch-title">语音音色</div>
+            <div className="seg voice-pack-options" role="group" aria-label="语音音色">
+              {VOICE_PACKS.map((pack) => (
+                <button
+                  key={pack.id}
+                  type="button"
+                  className={voice === pack.id ? 'on' : ''}
+                  aria-pressed={voice === pack.id}
+                  disabled={!sound}
+                  onClick={() => {
+                    setVoice(pack.id);
+                    setVoicePack(pack.id, true);
+                  }}
+                >
+                  {pack.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

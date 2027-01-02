@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Check, CornerUpLeft, FlipHorizontal2, History, Trophy, Undo2, Upload } from 'lucide-react';
 import { Color, Game, MOVE_TIME_LIMIT_MS, RoomChatMessage, ROOM_CHAT_HISTORY_LIMIT, RoomState, opposite } from '@xq/core';
 import { Board, MOVE_ANIMATION_MS } from '../components/Board';
 import { MoveList } from '../components/MoveList';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MoreMenu } from '../components/MoreMenu';
 import { PageHeader } from '../components/PageHeader';
 import { PlayerBar } from '../components/PlayerBar';
@@ -28,6 +30,7 @@ function GameRoom({ id }: { id: string }) {
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [connected, setConnected] = useState(true);
   const [showResult, setShowResult] = useState(false);
+  const [resignConfirmOpen, setResignConfirmOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   /** 服务器时间 - 本地时间 */
   const offset = useRef(0);
@@ -63,8 +66,9 @@ function GameRoom({ id }: { id: string }) {
         if (prev && s.moves.length === prev.moves.length + 1) {
           const g = Game.fromMoves(s.startFen, s.moves);
           const h = g.history[g.history.length - 1];
-          if (h) playMoveSound(h, g.result?.reason === 'checkmate');
+          if (h) playMoveSound(h, g.result?.reason ?? null);
         }
+        if (prev && !prev.result && s.result?.reason === 'timeout') sound.timeout();
         if (prev && !prev.pending && s.pending) sound.notify();
         return s;
       });
@@ -266,7 +270,7 @@ function GameRoom({ id }: { id: string }) {
     const rec = g.move(uci);
     if (!rec) return;
     setState({ ...state, moves: g.moves() });
-    playMoveSound(rec, g.result?.reason === 'checkmate');
+    playMoveSound(rec, g.result?.reason ?? null);
     call('move', { roomId: id, uci }).catch((e: Error) => {
       reportError(e.message);
       void call<{ state: RoomState }>('room:join', { roomId: id }).then((r) => setState(r.state));
@@ -350,19 +354,41 @@ function GameRoom({ id }: { id: string }) {
           <MoveList history={game.history} />
           <div className={me ? 'actions room-actions seated' : 'actions room-actions'}>
             {me && <button disabled={!playing || !!pending} onClick={() => act('request', { kind: 'draw' })}>求和</button>}
-            {me && <button disabled={!playing} onClick={() => confirm('确定认输吗？') && act('resign')}>认输</button>}
+            {me && <button disabled={!playing} onClick={() => setResignConfirmOpen(true)}>认输</button>}
             <MoreMenu>
               <button onClick={() => void saveRecord()} disabled={game.history.length === 0}>
-                {savedMoves === moveSignature ? '棋谱已导出' : '导出棋谱'}
+                {savedMoves === moveSignature ? <Check size={16} strokeWidth={1.9} aria-hidden="true" /> : <Upload size={16} strokeWidth={1.9} aria-hidden="true" />}
+                <span>{savedMoves === moveSignature ? '棋谱已导出' : '导出棋谱'}</span>
               </button>
               {me ? (
                 <>
-                  <button disabled={!playing || !!pending} onClick={() => act('request', { kind: 'undo' })}>悔棋</button>
+                  <button disabled={!playing || !!pending} onClick={() => act('request', { kind: 'undo' })}>
+                    <Undo2 size={16} strokeWidth={1.9} aria-hidden="true" />
+                    <span>悔棋</span>
+                  </button>
                 </>
-              ) : <button onClick={() => setFlip((f) => !f)}>翻转</button>}
-              {state.gameId && <button onClick={() => nav(`/replay/online/${state.gameId}?side=${bottom}`)}>复盘</button>}
-              {me && state.result && <button onClick={() => setShowResult(true)}>对局结果</button>}
-              <button onClick={() => nav('/lobby')}>返回大厅</button>
+              ) : (
+                <button onClick={() => setFlip((f) => !f)}>
+                  <FlipHorizontal2 size={16} strokeWidth={1.9} aria-hidden="true" />
+                  <span>翻转</span>
+                </button>
+              )}
+              {state.gameId && (
+                <button onClick={() => nav(`/replay/online/${state.gameId}?side=${bottom}`)}>
+                  <History size={16} strokeWidth={1.9} aria-hidden="true" />
+                  <span>复盘</span>
+                </button>
+              )}
+              {me && state.result && (
+                <button onClick={() => setShowResult(true)}>
+                  <Trophy size={16} strokeWidth={1.9} aria-hidden="true" />
+                  <span>对局结果</span>
+                </button>
+              )}
+              <button onClick={() => nav('/lobby')}>
+                <CornerUpLeft size={16} strokeWidth={1.9} aria-hidden="true" />
+                <span>返回大厅</span>
+              </button>
             </MoreMenu>
           </div>
           <RoomChat key={id} messages={chatMessages} me={me} connected={connected} onSend={sendChat} onError={reportError} />
@@ -408,6 +434,19 @@ function GameRoom({ id }: { id: string }) {
               {!connected && <div className="banner" role="status">连接已断开，正在重连…</div>}
             </>
           }
+        />
+      )}
+      {resignConfirmOpen && (
+        <ConfirmDialog
+          title="认输"
+          message="确定要认输吗？"
+          confirmLabel="确定认输"
+          cancelLabel="取消"
+          onConfirm={() => {
+            setResignConfirmOpen(false);
+            act('resign');
+          }}
+          onCancel={() => setResignConfirmOpen(false)}
         />
       )}
     </div>

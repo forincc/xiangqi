@@ -18,16 +18,48 @@ const ctx = self as unknown as DedicatedWorkerGlobalScope;
 let mod: Mod | null = null;
 let out: string[] = [];
 const CACHE = 'xq-engine-v1';
+const MIN_NNUE_BYTES = 1024 * 1024;
+let lastNnueUrl: string | null = null;
+
+function isValidNnueBytes(buf: Uint8Array, contentType?: string | null, expectedTotal = 0): boolean {
+  const ct = (contentType ?? '').toLowerCase();
+  if (ct.includes('text/html') || ct.includes('application/json')) return false;
+  if (buf.byteLength < MIN_NNUE_BYTES) return false;
+  if (expectedTotal > 0 && buf.byteLength !== expectedTotal) return false;
+  // 排除 HTML / JSON / 纯文本错误页被误缓存
+  let i = 0;
+  while (i < buf.byteLength && i < 64 && (buf[i] === 0x20 || buf[i] === 0x09 || buf[i] === 0x0a || buf[i] === 0x0d)) {
+    i++;
+  }
+  const first = buf[i];
+  if (first === 0x3c /* < */ || first === 0x7b /* { */ || first === 0x5b /* [ */) return false;
+  return true;
+}
+
+async function clearCachedNnue(url: string | null): Promise<void> {
+  if (!url) return;
+  try {
+    const cache = await caches.open(CACHE);
+    await cache.delete(url);
+  } catch {
+    /* 忽略缓存清理异常 */
+  }
+}
 
 async function fetchNnue(url: string): Promise<Uint8Array> {
+  lastNnueUrl = url;
   let cache: Cache | null = null;
   try {
-    // 本地资源（Capacitor / 同源开发服务器）也可以缓存，失败时直接下载
+    // 本地资源（Capacitor / 同源开发服务器）也可以缓存，失败或损坏时重新下载
     cache = await caches.open(CACHE);
     const hit = await cache.match(url);
     if (hit) {
-      ctx.postMessage({ type: 'download', active: false });
-      return new Uint8Array(await hit.arrayBuffer());
+      const cachedBuf = new Uint8Array(await hit.arrayBuffer());
+      if (isValidNnueBytes(cachedBuf, hit.headers.get('content-type'))) {
+        ctx.postMessage({ type: 'download', active: false });
+        return cachedBuf;
+      }
+      await cache.delete(url);
     }
   } catch {
     cache = null;
@@ -35,6 +67,10 @@ async function fetchNnue(url: string): Promise<Uint8Array> {
   ctx.postMessage({ type: 'download', active: true });
   const res = await fetch(url);
   if (!res.ok || !res.body) throw new Error(`下载权重失败：HTTP ${res.status}`);
+  const contentType = res.headers.get('content-type');
+  if ((contentType ?? '').toLowerCase().includes('text/html')) {
+    throw new Error('权重文件无效：返回了 HTML 页面');
+  }
   const total = Number(res.headers.get('content-length')) || 0;
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -51,6 +87,9 @@ async function fetchNnue(url: string): Promise<Uint8Array> {
   for (const c of chunks) {
     buf.set(c, off);
     off += c.length;
+  }
+  if (!isValidNnueBytes(buf, contentType, total)) {
+    throw new Error(`权重文件校验失败（${loaded} 字节）`);
   }
   if (cache) {
     try {
@@ -118,7 +157,10 @@ ctx.onmessage = async (e: MessageEvent) => {
     const isFatal =
       (err && typeof err === 'object' && (err as { name?: string }).name === 'ExitStatus') ||
       message.includes('Aborted(');
-    if (isFatal) mod = null;
+    if (isFatal) {
+      mod = null;
+      await clearCachedNnue(lastNnueUrl);
+    }
     out = [];
     ctx.postMessage({ type: 'error', id: msg.id, message });
   }

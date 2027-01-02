@@ -11,6 +11,7 @@ import {
   RecordsModal,
 } from '../components/HomeActionModals';
 import { PUZZLES, loadSolvedPuzzles } from '../lib/puzzles';
+import homeBgImage from '../assets/home-bg.jpg';
 
 type HomeModalKey = 'ai' | 'lobby' | 'puzzles' | 'custom' | 'records' | 'profile';
 
@@ -48,6 +49,9 @@ export function Home() {
 
   return (
     <div className="page home page-with-footer">
+      <div className="home-bg-layer" aria-hidden="true">
+        <div className="home-bg-image" style={{ backgroundImage: `url(${homeBgImage})` }} />
+      </div>
       <nav className="home-grid">
         {entries.map((entry) => (
           <button
@@ -60,10 +64,13 @@ export function Home() {
             }}
           >
             <span className="home-card-icon" aria-hidden="true">
-              <entry.Icon size={30} strokeWidth={1.8} />
+              <entry.Icon size={22} strokeWidth={1.9} />
             </span>
-            <strong>{entry.title}</strong>
-            <span>{entry.desc}</span>
+            <span className="home-card-body">
+              <strong>{entry.title}</strong>
+              <span className="home-card-desc">{entry.desc}</span>
+            </span>
+            <span className="home-card-chevron" aria-hidden="true">›</span>
           </button>
         ))}
       </nav>

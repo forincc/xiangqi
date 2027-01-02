@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
-import { Check, Copy, Eraser, RotateCcw, Swords, Trash2 } from 'lucide-react';
+import { Check, Copy, Eraser, Swords, Trash2 } from 'lucide-react';
 import {
   Color,
   KING,
@@ -20,7 +20,6 @@ import {
   boardToFen,
   canPlacePiece,
   countBoardPieces,
-  initialEditorState,
   kingsOnlyEditorState,
   parseEditorFen,
   placementHint,
@@ -394,14 +393,6 @@ export function BoardEditor({ board, turn, onChange, onStart }: BoardEditorProps
     onChange(cleared.board, cleared.turn);
   };
 
-  const handleReset = () => {
-    const initial = initialEditorState();
-    setSelectedSquare(null);
-    setTool(null);
-    setNotice(null);
-    onChange(initial.board, initial.turn);
-  };
-
   const handleStart = () => {
     const res = validateCustomPosition(board, turn);
     if (!res.ok) {
@@ -555,7 +546,7 @@ export function BoardEditor({ board, turn, onChange, onStart }: BoardEditorProps
         {renderPalette('r')}
       </div>
 
-      <p className="muted editor-tip">拖拽或点击两侧棋子即可摆盘；将棋盘上的棋子拖出棋盘、右键或使用“移除”工具可删子。</p>
+      <p className="muted editor-tip">拖拽或点击棋子即可摆盘；拖出棋盘或使用“移除”工具可删子。</p>
 
       {notice && (
         <div className="banner editor-notice" role="alert">
@@ -600,10 +591,6 @@ export function BoardEditor({ board, turn, onChange, onStart }: BoardEditorProps
         <button type="button" className="icon-label-button" onClick={handleClear}>
           <Trash2 size={16} aria-hidden="true" />
           清空
-        </button>
-        <button type="button" className="icon-label-button" onClick={handleReset}>
-          <RotateCcw size={16} aria-hidden="true" />
-          重设
         </button>
         <button type="button" className="primary icon-label-button editor-start-btn" onClick={handleStart}>
           <Swords size={16} aria-hidden="true" />

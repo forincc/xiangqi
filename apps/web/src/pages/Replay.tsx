@@ -175,7 +175,7 @@ function ReplayView({ data }: { data: Loaded }) {
     if (target === ply) return;
     if (target > ply) {
       const move = full.history[target - 1];
-      playMoveSound(move, target === data.moves.length && data.reason === 'checkmate');
+      playMoveSound(move, target === data.moves.length ? data.reason : null);
     } else sound.move();
     setHintStep(target > 0 ? target : null);
     setPly(target);
@@ -190,7 +190,7 @@ function ReplayView({ data }: { data: Loaded }) {
     if (!detailed || full.history.length === 0) return;
     introTimer.current = setTimeout(() => {
       introTimer.current = null;
-      playMoveSound(full.history[0], full.history.length === 1 && data.reason === 'checkmate');
+      playMoveSound(full.history[0], full.history.length === 1 ? data.reason : null);
       setHintStep(1);
       setPly(1);
     }, 120);

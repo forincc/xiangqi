@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState } from 'react';
 import type { UserProfile } from '@xq/core';
 import { api, refreshMe, useAuth } from '../lib/api';
 import { prepareAvatar } from '../lib/avatar';
+import { ConfirmDialog } from './ConfirmDialog';
 
 /** 与 StarMath 齿轮图标风格一致的实心默认人形图标 */
 export function DefaultUserIcon({ size = 18 }: { size?: number }) {
@@ -65,19 +65,6 @@ export function AccountSections({ inModal = false, showSecurityTitle = false, on
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  const logoutTitleId = useId();
-
-  useEffect(() => {
-    if (!logoutConfirmOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopImmediatePropagation();
-        setLogoutConfirmOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [logoutConfirmOpen]);
 
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -646,33 +633,16 @@ export function AccountSections({ inModal = false, showSecurityTitle = false, on
         </div>
       )}
 
-      {logoutConfirmOpen &&
-        createPortal(
-          <div
-            className="modal-mask logout-confirm-mask"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={logoutTitleId}
-            onClick={(event) => {
-              event.stopPropagation();
-              setLogoutConfirmOpen(false);
-            }}
-          >
-            <div className="modal logout-confirm-modal" onClick={(event) => event.stopPropagation()}>
-              <h3 id={logoutTitleId}>退出登录</h3>
-              <p>确定要退出当前账号吗？</p>
-              <div className="logout-confirm-actions">
-                <button type="button" className="primary" onClick={handleLogout}>
-                  确定退出
-                </button>
-                <button type="button" onClick={() => setLogoutConfirmOpen(false)}>
-                  取消
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+      {logoutConfirmOpen && (
+        <ConfirmDialog
+          title="退出登录"
+          message="确定要退出当前账号吗？"
+          confirmLabel="确定退出"
+          cancelLabel="取消"
+          onConfirm={handleLogout}
+          onCancel={() => setLogoutConfirmOpen(false)}
+        />
+      )}
     </>
   );
 }

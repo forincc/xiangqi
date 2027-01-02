@@ -5,6 +5,7 @@ import {
 import { QUALITY_LABEL, type MoveQuality } from '../lib/moveQuality';
 import { QualitySymbol } from './QualitySymbol';
 import { useBoardTheme, type BoardTheme } from '../lib/boardTheme';
+import { sound } from '../lib/sound';
 import { GLYPHS } from '../lib/boardGlyphs';
 import woodPieceTexture from '../assets/pieces/wood.png';
 import jadePieceTexture from '../assets/pieces/jade.png';
@@ -277,6 +278,7 @@ export function Board({ pos, movable, flipped = false, lastMove, hint, moveQuali
     if (s === null) return;
     if (selected !== null && selected !== s && tryMove(selected, s)) return;
     if (ownPiece(s)) {
+      if (selected !== s) sound.pickup();
       setSelected(s);
       const p = svgPoint(e.clientX, e.clientY);
       const center = toXY(s);

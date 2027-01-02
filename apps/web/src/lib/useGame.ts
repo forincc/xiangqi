@@ -11,7 +11,7 @@ export function useGame(fen: string = INITIAL_FEN) {
   const move = useCallback((uci: string, withSound = true): MoveRecord | null => {
     const rec = ref.current!.move(uci);
     if (rec) {
-      if (withSound) playMoveSound(rec, ref.current!.result?.reason === 'checkmate');
+      if (withSound) playMoveSound(rec, ref.current!.result?.reason ?? null);
       bump();
     }
     return rec;

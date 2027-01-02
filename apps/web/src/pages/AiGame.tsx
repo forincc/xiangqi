@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { CircleAlert, Lightbulb, Undo2 } from 'lucide-react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Check, CircleAlert, Flag, Lightbulb, RotateCcw, Undo2, Upload } from 'lucide-react';
 import { Color, opposite } from '@xq/core';
 import { LEVELS, Level } from '@xq/engine';
 import { Board, MOVE_ANIMATION_MS } from '../components/Board';
 import { MoveList } from '../components/MoveList';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MoreMenu } from '../components/MoreMenu';
 import { PageHeader } from '../components/PageHeader';
 import { SelectPicker } from '../components/TimeControlPicker';
-import { AppFooter } from '../components/AppFooter';
 import { PlayerBar } from '../components/PlayerBar';
 import { ResultDialog } from '../components/ResultDialog';
 import { EngineStatus, useEngineReady } from '../components/EngineLoader';
@@ -93,68 +93,16 @@ export function AiGame() {
   const location = useLocation();
   const nav = useNavigate();
   const routeState = (location.state as AiRouteState | null) ?? null;
-  const [setup, setSetup] = useState<Setup | null>(null);
-  const [pendingSetup, setPendingSetup] = useState<Setup | null>(() => {
+  const [setup] = useState<Setup | null>(() => {
     if (routeState?.levelId != null && routeState?.side != null) {
       return resolveSetup(routeState.levelId, routeState.side);
     }
     return null;
   });
-  const [startProgress, setStartProgress] = useState(0);
-  const [level, setLevel] = useState(() => routeState?.levelId ?? Number(localStorage.getItem('xq.aiLevel') ?? 3));
-  const [side, setSide] = useState<Color | 'random'>(() => routeState?.side ?? 'r');
 
-  useEffect(() => {
-    if (routeState?.levelId != null && routeState?.side != null) {
-      nav(location.pathname, { replace: true, state: null });
-    }
-    // 仅在首次挂载时消费首页弹窗传来的开局参数
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (!pendingSetup) return;
-    const started = performance.now();
-    let frame = 0;
-    const advance = (now: number) => {
-      const progress = Math.min(1, (now - started) / 1400);
-      setStartProgress(progress);
-      if (progress < 1) frame = requestAnimationFrame(advance);
-      else {
-        setSetup(pendingSetup);
-        setPendingSetup(null);
-      }
-    };
-    frame = requestAnimationFrame(advance);
-    return () => cancelAnimationFrame(frame);
-  }, [pendingSetup]);
-
+  if (!setup) return <Navigate to="/" replace state={{ openModal: 'ai' }} />;
   if (!engine.ready) return <EngineStatus {...engine} fullPage />;
-  if (pendingSetup) return <EngineStatus ready={false} error={null} progress={startProgress} downloading={false} fullPage />;
 
-  if (!setup) {
-    return (
-      <div className="page page-with-footer">
-        <div className="card">
-          <PageHeader title="人机对战" plain />
-          <AiSetupFields level={level} side={side} onLevelChange={setLevel} onSideChange={setSide} />
-          <div style={{ marginTop: 16 }}>
-            <button
-              className="primary primary-lg"
-              onClick={() => {
-                localStorage.setItem('xq.aiLevel', String(level));
-                setStartProgress(0);
-                setPendingSetup(resolveSetup(level, side));
-              }}
-            >
-              开始对局
-            </button>
-          </div>
-        </div>
-        <AppFooter />
-      </div>
-    );
-  }
   return <AiBoard setup={setup} onExit={() => nav('/', { state: { openModal: 'ai' } })} />;
 }
 
@@ -170,6 +118,7 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
   const [undosLeft, setUndosLeft] = useState(3);
   const [hintBusy, setHintBusy] = useState(false);
   const [showResult, setShowResult] = useState(false);
+  const [resignConfirmOpen, setResignConfirmOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMoves, setSavedMoves] = useState<string | null>(null);
   const recordId = useRef(newId());
@@ -207,7 +156,7 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
     if (game.result && !saved.current) {
       saved.current = true;
       const timer = setTimeout(() => setShowResult(true), game.result?.reason === 'checkmate' ? MOVE_ANIMATION_MS : 0);
-      if (game.result.reason !== 'checkmate') {
+      if (game.result.reason !== 'checkmate' && game.result.reason !== 'stalemate') {
         if (game.result.winner === me) sound.win();
         else if (game.result.winner === ai) sound.lose();
       }
@@ -251,7 +200,7 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
   };
 
   const resign = () => {
-    if (!confirm('确定认输吗？')) return;
+    setResignConfirmOpen(false);
     epoch.current++;
     hintEpoch.current++;
     setThinking(false);
@@ -327,10 +276,17 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
             </button>
             <MoreMenu>
               <button onClick={() => void saveRecord()} disabled={game.history.length === 0}>
-                {savedMoves === moveSignature ? '棋谱已导出' : '导出棋谱'}
+                {savedMoves === moveSignature ? <Check size={16} strokeWidth={1.9} aria-hidden="true" /> : <Upload size={16} strokeWidth={1.9} aria-hidden="true" />}
+                <span>{savedMoves === moveSignature ? '棋谱已导出' : '导出棋谱'}</span>
               </button>
-              <button onClick={resign} disabled={game.over}>认输</button>
-              <button onClick={onExit}>重新开始</button>
+              <button onClick={() => setResignConfirmOpen(true)} disabled={game.over}>
+                <Flag size={16} strokeWidth={1.9} aria-hidden="true" />
+                <span>认输</span>
+              </button>
+              <button onClick={onExit}>
+                <RotateCcw size={16} strokeWidth={1.9} aria-hidden="true" />
+                <span>重新开始</span>
+              </button>
             </MoreMenu>
           </div>
           <PlayerBar color={me} name="我" avatar={myAvatar} active={!game.over && game.turn === me} />
@@ -356,6 +312,16 @@ function AiBoard({ setup, onExit }: { setup: Setup; onExit: () => void }) {
             },
           }}
           actions={<button className="primary" onClick={restart}>再来一局</button>}
+        />
+      )}
+      {resignConfirmOpen && (
+        <ConfirmDialog
+          title="认输"
+          message="确定要认输吗？"
+          confirmLabel="确定认输"
+          cancelLabel="取消"
+          onConfirm={resign}
+          onCancel={() => setResignConfirmOpen(false)}
         />
       )}
     </div>

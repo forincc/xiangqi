@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { CircleAlert, Lightbulb, Undo2 } from 'lucide-react';
+import { Check, CircleAlert, FlipHorizontal2, Lightbulb, RotateCcw, SquarePen, Undo2, Upload } from 'lucide-react';
 import { Color, opposite } from '@xq/core';
 import { LEVELS, Level } from '@xq/engine';
 import { Board, MOVE_ANIMATION_MS } from '../components/Board';
@@ -8,6 +8,7 @@ import { EngineStatus, useEngineReady } from '../components/EngineLoader';
 import { MoreMenu } from '../components/MoreMenu';
 import { MoveList } from '../components/MoveList';
 import { PageHeader } from '../components/PageHeader';
+import { SelectPicker } from '../components/TimeControlPicker';
 import { PlayerBar } from '../components/PlayerBar';
 import { ResultDialog } from '../components/ResultDialog';
 import { useMyAvatar } from '../lib/avatar';
@@ -131,7 +132,7 @@ function CustomBattle({ startFen, onEdit }: { startFen: string; onEdit: () => vo
     if (game.result && !saved.current) {
       saved.current = true;
       const timer = setTimeout(() => setShowResult(true), game.result?.reason === 'checkmate' ? MOVE_ANIMATION_MS : 0);
-      if (game.result.reason !== 'checkmate') {
+      if (game.result.reason !== 'checkmate' && game.result.reason !== 'stalemate') {
         if (game.result.winner === humanSide) sound.win();
         else if (game.result.winner === aiSide) sound.lose();
       }
@@ -299,19 +300,23 @@ function CustomBattle({ startFen, onEdit }: { startFen: string; onEdit: () => vo
               </div>
             </div>
             <div className="custom-ai-row">
-              <label className="custom-ai-label" htmlFor="custom-ai-level">引擎强度</label>
-              <select
-                id="custom-ai-level"
-                className="custom-level-select"
-                value={level.id}
-                onChange={(e) => changeLevel(Number(e.target.value))}
-              >
-                {LEVELS.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}（{l.desc}）
-                  </option>
-                ))}
-              </select>
+              <span className="custom-ai-label">引擎强度</span>
+              <SelectPicker
+                value={String(level.id)}
+                options={LEVELS.map((l) => ({
+                  value: String(l.id),
+                  label: `${l.name} · ${l.desc}`,
+                  content: (
+                    <>
+                      <strong>{l.name}</strong>
+                      <span className="muted ai-level-desc"> · {l.desc}</span>
+                    </>
+                  ),
+                }))}
+                onChange={(val) => changeLevel(Number(val))}
+                ariaLabel="引擎强度"
+                menuLabel="引擎强度"
+              />
             </div>
           </div>
           <div className="status">{statusText}</div>
@@ -336,11 +341,21 @@ function CustomBattle({ startFen, onEdit }: { startFen: string; onEdit: () => vo
               悔棋
             </button>
             <MoreMenu>
-              <button onClick={onEdit}>编辑棋盘</button>
-              <button onClick={restart}>重置局面</button>
-              <button onClick={() => setFlipped((f) => !f)}>翻转棋盘</button>
+              <button onClick={onEdit}>
+                <SquarePen size={16} strokeWidth={1.9} aria-hidden="true" />
+                <span>编辑棋盘</span>
+              </button>
+              <button onClick={restart}>
+                <RotateCcw size={16} strokeWidth={1.9} aria-hidden="true" />
+                <span>重置局面</span>
+              </button>
+              <button onClick={() => setFlipped((f) => !f)}>
+                <FlipHorizontal2 size={16} strokeWidth={1.9} aria-hidden="true" />
+                <span>翻转棋盘</span>
+              </button>
               <button onClick={() => void saveRecord()} disabled={game.history.length === 0}>
-                {savedMoves === moveSignature ? '棋谱已导出' : '导出棋谱'}
+                {savedMoves === moveSignature ? <Check size={16} strokeWidth={1.9} aria-hidden="true" /> : <Upload size={16} strokeWidth={1.9} aria-hidden="true" />}
+                <span>{savedMoves === moveSignature ? '棋谱已导出' : '导出棋谱'}</span>
               </button>
             </MoreMenu>
           </div>
